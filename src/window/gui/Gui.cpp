@@ -620,6 +620,32 @@ void Gui::CalculateGameViewport() {
     mainPos.x -= mTemporaryWindowPos.x;
     mainPos.y -= mTemporaryWindowPos.y;
     ImVec2 size = ImGui::GetContentRegionAvail();
+#if defined(__linux__)
+    extern "C" bool NsoLusEmbedHost(int* w, int* h);
+    int hostW = 0, hostH = 0;
+    if (NsoLusEmbedHost(&hostW, &hostH)) {
+        if (size.x > (float)hostW) size.x = (float)hostW;
+        if (size.y > (float)hostH) size.y = (float)hostH;
+        if (!CVarGetInteger(CVAR_PREFIX_ADVANCED_RESOLUTION ".Enabled", 0)) {
+            /* Vanilla: the port's native aspect (N64 4:3), centered in the NSO window. */
+            const float natW = (float)mInterpreter.lock()->mNativeDimensions.width;
+            const float natH = (float)mInterpreter.lock()->mNativeDimensions.height;
+            if (natW > 0.0f && natH > 0.0f && size.x > 0.0f && size.y > 0.0f) {
+                const float na = natW / natH;
+                const float wa = size.x / size.y;
+                if (wa > na) {
+                    const float w = (float)(int)(size.y * na);
+                    mainPos.x += (size.x - w) * 0.5f;
+                    size.x = w;
+                } else if (wa < na) {
+                    const float h = (float)(int)(size.x / na);
+                    mainPos.y += (size.y - h) * 0.5f;
+                    size.y = h;
+                }
+            }
+        }
+    }
+#endif
     mInterpreter.lock()->mCurDimensions.width = (uint32_t)(size.x * mInterpreter.lock()->mCurDimensions.internal_mul);
     mInterpreter.lock()->mCurDimensions.height = (uint32_t)(size.y * mInterpreter.lock()->mCurDimensions.internal_mul);
     mInterpreter.lock()->mGameWindowViewport.x = (int16_t)mainPos.x;
@@ -654,6 +680,18 @@ void Gui::CalculateGameViewport() {
             break;
         }
     }
+
+#if defined(__linux__)
+    {
+        extern "C" bool NsoLusEmbedHost(int* w, int* h);
+        int capW = 0, capH = 0;
+        if (NsoLusEmbedHost(&capW, &capH)) {
+            auto cur = mInterpreter.lock();
+            if (cur->mCurDimensions.width > (uint32_t)capW) cur->mCurDimensions.width = (uint32_t)capW;
+            if (cur->mCurDimensions.height > (uint32_t)capH) cur->mCurDimensions.height = (uint32_t)capH;
+        }
+    }
+#endif
 
     ImGui::End();
 }
