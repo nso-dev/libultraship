@@ -44,8 +44,30 @@
 #if defined(__linux__)
 /* NSO in-process module hook (defined by the embedding module). */
 extern "C" void NsoLusCaptureFrame(const uint8_t* rgba, int width, int height) __attribute__((weak));
+static int sNsoHostW, sNsoHostH;
+static bool sNsoEmbedKnown, sNsoEmbedOn;
+
 static bool NsoLusEmbedded() {
-    return std::getenv("NSO_EMBED_MODE") != nullptr;
+    if (!sNsoEmbedKnown) {
+        sNsoEmbedKnown = true;
+        sNsoEmbedOn = std::getenv("NSO_EMBED_MODE") != nullptr;
+    }
+    return sNsoEmbedOn;
+}
+
+static void NsoLusNoteHostSize(uint32_t w, uint32_t h) {
+    if (w > 0 && h > 0) {
+        sNsoHostW = (int)w;
+        sNsoHostH = (int)h;
+    }
+}
+
+/* Cached NSO window, set once at embed Init from NSO_WINDOW_WIDTH/HEIGHT. */
+extern "C" bool NsoLusEmbedHost(int* w, int* h) {
+    if (!NsoLusEmbedded() || sNsoHostW < 1 || sNsoHostH < 1) return false;
+    if (w) *w = sNsoHostW;
+    if (h) *h = sNsoHostH;
+    return true;
 }
 #endif
 
@@ -331,9 +353,17 @@ void GfxWindowBackendSDL2::Init(const char* gameName, const char* gfxApiName, bo
                                 uint32_t height, int32_t posX, int32_t posY) {
 #if defined(__linux__)
     if (NsoLusEmbedded()) {
-        width = 640;
-        height = 480;
         startFullScreen = false;
+        if (const char* ew = std::getenv("NSO_WINDOW_WIDTH")) {
+            if (const char* eh = std::getenv("NSO_WINDOW_HEIGHT")) {
+                const int nw = atoi(ew), nh = atoi(eh);
+                if (nw > 0 && nh > 0) {
+                    width = (uint32_t)nw;
+                    height = (uint32_t)nh;
+                }
+            }
+        }
+        NsoLusNoteHostSize(width, height);
     }
 #endif
     mWindowWidth = width;
