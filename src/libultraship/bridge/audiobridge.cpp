@@ -1,10 +1,24 @@
 #include "libultraship/bridge/audiobridge.h"
 #include "ship/Context.h"
 #include "ship/audio/Audio.h"
+#include <cstdlib>
+
+#if defined(__linux__)
+/* NSO in-process module hooks (defined by the embedding module): sample frames buffered there, and
+ * the game's audio taken there instead of libultraship's player. */
+extern "C" int NsoLusAudioBuffered(void) __attribute__((weak));
+extern "C" bool NsoLusCaptureAudio(const uint8_t* bytes, size_t length) __attribute__((weak));
+#define NSO_LUS_AUDIO (std::getenv("NSO_EMBED_MODE") != nullptr && NsoLusAudioBuffered != nullptr)
+#endif
 
 extern "C" {
 
 int32_t AudioPlayerBuffered() {
+#if defined(__linux__)
+    if (NSO_LUS_AUDIO) {
+        return NsoLusAudioBuffered();
+    }
+#endif
     auto audio = Ship::Context::GetRawInstance()->GetAudio()->GetAudioPlayer();
     if (audio == nullptr) {
         return 0;
@@ -19,6 +33,11 @@ int32_t AudioPlayerBuffered() {
 
 int32_t AudioPlayerGetDesiredBuffered() {
     auto audio = Ship::Context::GetRawInstance()->GetAudio()->GetAudioPlayer();
+#if defined(__linux__)
+    if (NSO_LUS_AUDIO) {
+        return audio != nullptr && audio->GetDesiredBuffered() > 0 ? audio->GetDesiredBuffered() : 1100;
+    }
+#endif
     if (audio == nullptr) {
         return 0;
     }
@@ -51,6 +70,11 @@ int32_t GetNumAudioChannels() {
 }
 
 void AudioPlayerPlayFrame(const uint8_t* buf, size_t len) {
+#if defined(__linux__)
+    if (NSO_LUS_AUDIO && NsoLusCaptureAudio != nullptr && NsoLusCaptureAudio(buf, len)) {
+        return;
+    }
+#endif
     auto audio = Ship::Context::GetRawInstance()->GetAudio()->GetAudioPlayer();
     if (audio == nullptr) {
         return;
