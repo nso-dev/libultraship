@@ -40,6 +40,11 @@
 
 #include "libultraship/libultra/os.h"
 
+#if defined(__linux__)
+#include <sys/uio.h> /* NSO: process_vm_readv (NsoTexSourceHash) */
+#include <unistd.h>
+#endif
+
 #include <spdlog/fmt/fmt.h>
 
 #ifdef _WIN32
@@ -488,6 +493,59 @@ void Interpreter::TextureCacheClear() {
     std::fill(std::begin(mRenderingState.mTextures), std::end(mRenderingState.mTextures), nullptr);
 }
 
+#if defined(__linux__)
+/* NSO: a hash of a cached texture's source (texels, then both palette halves), read with
+ * process_vm_readv so an address that is no longer mapped gives 0 ("unknown") instead of a fault. */
+static uint64_t NsoTexSourceHash(const TextureCacheKey& key) {
+    static std::vector<uint8_t> buf;
+    uint64_t h = 1469598103934665603ull;
+    auto add = [&](const uint8_t* p, size_t n) -> bool {
+        if (p == nullptr || n == 0) {
+            return true;
+        }
+        buf.resize(n);
+        struct iovec local = { buf.data(), n }, remote = { const_cast<uint8_t*>(p), n };
+        if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) != (ssize_t)n) {
+            return false;
+        }
+        for (size_t i = 0; i < n; i++) {
+            h = (h ^ buf[i]) * 1099511628211ull;
+        }
+        return true;
+    };
+    if (!add(key.texture_addr, key.size_bytes) || !add(key.palette_addrs[0], 256) || !add(key.palette_addrs[1], 256)) {
+        return 0;
+    }
+    return h == 0 ? 1 : h;
+}
+#else
+static uint64_t NsoTexSourceHash(const TextureCacheKey&) {
+    return 0;
+}
+#endif
+
+void Interpreter::TextureCachePruneChanged(bool (*restored)(const void* p)) {
+    for (auto it = mTextureCache.map.begin(); it != mTextureCache.map.end();) {
+        const TextureCacheKey& k = it->first;
+        const bool rewound = restored == nullptr || restored(k.texture_addr) ||
+                             (k.palette_addrs[0] != nullptr && restored(k.palette_addrs[0])) ||
+                             (k.palette_addrs[1] != nullptr && restored(k.palette_addrs[1]));
+        const uint64_t was = it->second.nso_src_hash;
+        if (!rewound || (was != 0 && NsoTexSourceHash(k) == was)) {
+            ++it;
+            continue;
+        }
+        for (int j = 0; j < SHADER_MAX_TEXTURES; j++) {
+            if (mRenderingState.mTextures[j] == &*it) {
+                mRenderingState.mTextures[j] = nullptr;
+            }
+        }
+        mTextureCache.lru.erase(it->second.lru_location);
+        mTextureCache.free_texture_ids.push_back(it->second.texture_id);
+        it = mTextureCache.map.erase(it);
+    }
+}
+
 void Interpreter::ShaderCacheClear() {
     mRapi->ClearShaderCache();
 }
@@ -527,6 +585,7 @@ bool Interpreter::TextureCacheLookup(int i, const TextureCacheKey& key) {
     it = mTextureCache.map.insert(std::make_pair(key, TextureCacheValue())).first;
     TextureCacheNode* node = &*it;
     node->second.texture_id = texture_id;
+    node->second.nso_src_hash = NsoTexSourceHash(key);
     node->second.lru_location = mTextureCache.lru.insert(mTextureCache.lru.end(), { it });
 
     mRapi->SelectTexture(i, texture_id);
@@ -969,6 +1028,9 @@ void Interpreter::ImportTextureI8(int tile, bool importReplacement) {
     mRapi->UploadTexture(mTexUploadBuffer, width, height);
 }
 
+/* NSO: a TLUT half (128 colours) of zeros, for a palette half that was never loaded. */
+static const uint8_t kNsoBlankTlut[256] = {};
+
 void Interpreter::ImportTextureCi4(int tile, bool importReplacement) {
     uint32_t fullImageLineSizeBytes =
         mRdp->loaded_texture[mRdp->texture_tile[tile].tmem_index].full_image_line_size_bytes;
@@ -989,11 +1051,11 @@ void Interpreter::ImportTextureCi4(int tile, bool importReplacement) {
 
     const uint8_t* palette;
 
-    if (mRdp->palettes[palIdx / 8] == nullptr) {
-        SPDLOG_WARN("CI4: null palette slot {} for palIdx={}", palIdx / 8, palIdx);
-        return;
-    }
-    palette = mRdp->palettes[palIdx / 8] + (palIdx % 8) * 16 * 2;
+    /* NSO: a palette half that was never loaded reads as zeros (clear) and the texture is still
+     * uploaded, so the picture never shows what an earlier texture left in the slot (a rewound
+     * stretch draws the same as the first time). */
+    const uint8_t* palHalf = mRdp->palettes[palIdx / 8] != nullptr ? mRdp->palettes[palIdx / 8] : kNsoBlankTlut;
+    palette = palHalf + (palIdx % 8) * 16 * 2;
 
     uint32_t baseLineSizeBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
                                                       mRdp->texture_tile[tile].line_size_bytes);
@@ -1075,17 +1137,15 @@ void Interpreter::ImportTextureCi8(int tile, bool importReplacement) {
         mRdp->loaded_texture[mRdp->texture_tile[tile].tmem_index].full_image_line_size_bytes;
     uint32_t lineSizeBytes = mRdp->loaded_texture[mRdp->texture_tile[tile].tmem_index].line_size_bytes;
 
-    if (mRdp->palettes[0] == nullptr || mRdp->palettes[1] == nullptr) {
-        SPDLOG_WARN("CI8: null palette (pal0={}, pal1={})", static_cast<const void*>(mRdp->palettes[0]),
-                    static_cast<const void*>(mRdp->palettes[1]));
-        return;
-    }
+    /* NSO: as in ImportTextureCi4, a palette half that was never loaded reads as zeros. */
+    const uint8_t* pals[2] = { mRdp->palettes[0] != nullptr ? mRdp->palettes[0] : kNsoBlankTlut,
+                               mRdp->palettes[1] != nullptr ? mRdp->palettes[1] : kNsoBlankTlut };
 
     for (uint32_t i = 0, j = 0; i < sizeBytes; j += fullImageLineSizeBytes - lineSizeBytes) {
         for (uint32_t k = 0; k < lineSizeBytes; i++, k++, j++) {
             uint8_t idx = addr[j];
-            uint16_t col16 = (mRdp->palettes[idx / 128][(idx % 128) * 2] << 8) |
-                             mRdp->palettes[idx / 128][(idx % 128) * 2 + 1]; // Big endian load
+            uint16_t col16 = (pals[idx / 128][(idx % 128) * 2] << 8) |
+                             pals[idx / 128][(idx % 128) * 2 + 1]; // Big endian load
             uint8_t a = col16 & 1;
             uint8_t r = col16 >> 11;
             uint8_t g = (col16 >> 6) & 0x1f;
@@ -5485,6 +5545,10 @@ extern "C" int gfx_create_framebuffer(uint32_t width, uint32_t height, uint32_t 
 
 extern "C" void gfx_texture_cache_clear() {
     Fast::mInstance.lock().get()->TextureCacheClear();
+}
+
+extern "C" void gfx_texture_cache_prune_changed(bool (*restored)(const void* p)) {
+    Fast::mInstance.lock().get()->TextureCachePruneChanged(restored);
 }
 
 extern "C" void gfx_shader_cache_clear() {
