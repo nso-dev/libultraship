@@ -202,6 +202,7 @@ struct TextureCacheValue {
     uint32_t texture_id;
     uint8_t cms, cmt;
     bool linear_filter;
+    uint64_t nso_src_hash; /* NSO: the source texels and palette when imported (TextureCachePruneChanged) */
 
     std::list<struct TextureCacheMapIter>::iterator lru_location;
 };
@@ -422,6 +423,7 @@ class Interpreter {
     void TextureCacheClear();
     bool TextureCacheLookup(int i, const TextureCacheKey& key);
     void TextureCacheDelete(const uint8_t* origAddr);
+    void TextureCachePruneChanged(bool (*restored)(const void* p));
     void ImportTextureRgba16(int tile, bool importReplacement);
     void ImportTextureRgba32(int tile, bool importReplacement);
     void ImportTextureIA4(int tile, bool importReplacement);
@@ -564,6 +566,9 @@ const char* GfxGetOpcodeName(int8_t opcode);
 } // namespace Fast
 
 extern "C" void gfx_texture_cache_clear();
+/* NSO: after a rewind, drop the cached textures whose source (texels or palette) lies in memory the rewind
+ * restored (restored(p)) and changed since they were imported; the rest stay as a continuous run has them. */
+extern "C" void gfx_texture_cache_prune_changed(bool (*restored)(const void* p));
 extern "C" void gfx_shader_cache_clear();
 extern "C" int gfx_create_framebuffer(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height,
                                       uint8_t resize, bool forceFixedAspect = false);
