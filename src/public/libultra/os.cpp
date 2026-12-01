@@ -2,6 +2,11 @@
 #include <SDL2/SDL.h>
 #include <ratio>
 
+#if defined(__linux__)
+/* NSO in-process module hook (defined by the embedding module). */
+extern "C" bool NsoLusWriteControllerInput(OSContPad* pad) __attribute__((weak));
+#endif
+
 // Establish a chrono duration for the N64 46.875MHz clock rate
 typedef std::ratio<3000, 64> n64ClockRatio;
 typedef std::ratio_divide<std::micro, n64ClockRatio> n64CycleRate;
@@ -40,6 +45,12 @@ int32_t osContStartReadData(OSMesgQueue* mesg) {
 
 void osContGetReadData(OSContPad* pad) {
     memset(pad, 0, sizeof(OSContPad) * __osMaxControllers);
+
+#if defined(__linux__)
+    if (NsoLusWriteControllerInput != nullptr && NsoLusWriteControllerInput(pad)) {
+        return;
+    }
+#endif
 
     Ship::Context::GetInstance()->GetControlDeck()->WriteToPad(pad);
 }

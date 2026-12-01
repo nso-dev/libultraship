@@ -30,6 +30,16 @@
 #endif
 
 #include "window/gui/Gui.h"
+#include <cstdlib>
+#include <vector>
+
+#if defined(__linux__)
+/* NSO in-process module hook (defined by the embedding module). */
+extern "C" void NsoLusCaptureFrame(const uint8_t* rgba, int width, int height) __attribute__((weak));
+static bool NsoLusEmbedded() {
+    return std::getenv("NSO_EMBED_MODE") != nullptr;
+}
+#endif
 #include "public/bridge/consolevariablebridge.h"
 
 #ifdef _WIN32
@@ -311,6 +321,13 @@ static LRESULT CALLBACK gfx_sdl_wnd_proc(HWND h_wnd, UINT message, WPARAM w_para
 
 void GfxWindowBackendSDL2::Init(const char* gameName, const char* gfxApiName, bool startFullScreen, uint32_t width,
                                 uint32_t height, int32_t posX, int32_t posY) {
+#if defined(__linux__)
+    if (NsoLusEmbedded()) {
+        width = 640;
+        height = 480;
+        startFullScreen = false;
+    }
+#endif
     mWindowWidth = width;
     mWindowHeight = height;
 
@@ -360,6 +377,12 @@ void GfxWindowBackendSDL2::Init(const char* gameName, const char* gfxApiName, bo
     Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_SHOWN;
 #else
     Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
+
+#if defined(__linux__)
+    if (NsoLusEmbedded()) {
+        flags = SDL_WINDOW_HIDDEN;
+    }
 #endif
 
     if (use_opengl) {
@@ -682,6 +705,22 @@ void GfxWindowBackendSDL2::SwapBuffersBegin() {
         SDL_RenderSetVSync(mRenderer, mVsyncEnabled ? 1 : 0);
     }
 
+#if defined(__linux__)
+    /* NSO paces embedded frames and presents the captured image itself. */
+    if (NsoLusEmbedded() && NsoLusCaptureFrame != nullptr) {
+        static std::vector<uint8_t> rgba;
+        int width = 0, height = 0;
+        SDL_GL_GetDrawableSize(mWnd, &width, &height);
+        if (width > 0 && height > 0) {
+            rgba.resize(static_cast<size_t>(width) * height * 4);
+            glFinish();
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+            NsoLusCaptureFrame(rgba.data(), width, height);
+        }
+        return;
+    }
+#endif
     SyncFramerateWithTime();
     SDL_GL_SwapWindow(mWnd);
 }

@@ -398,6 +398,15 @@ std::string Context::GetShortName() {
 }
 
 std::string Context::GetAppBundlePath() {
+#if defined(__linux__)
+    /* NSO in-process module: bundled port assets live beside the module. */
+    if (std::getenv("NSO_EMBED_MODE") != nullptr) {
+        const char* embedPath = std::getenv("SHIP_APP_DIR");
+        if (embedPath != nullptr && embedPath[0] != '\0') {
+            return std::string(embedPath);
+        }
+    }
+#endif
 #if defined(__ANDROID__)
     const char* externaldir = SDL_AndroidGetExternalStoragePath();
     if (externaldir != NULL) {

@@ -8,6 +8,7 @@
 #include <mutex>
 #include <queue>
 #include <variant>
+#include <functional>
 #include "resource/Resource.h"
 #include "resource/ResourceLoader.h"
 #include "resource/archive/Archive.h"
@@ -62,6 +63,8 @@ class ResourceManager {
     ~ResourceManager();
 
     bool IsLoaded();
+    /* NSO suspend points: visit every loaded resource (path, resource). */
+    void ForEachCachedResource(const std::function<void(const std::string&, IResource*)>& visit);
 
     std::shared_ptr<ArchiveManager> GetArchiveManager();
     std::shared_ptr<ResourceLoader> GetResourceLoader();

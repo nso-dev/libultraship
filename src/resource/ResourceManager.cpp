@@ -65,6 +65,15 @@ ResourceManager::~ResourceManager() {
     SPDLOG_INFO("destruct ResourceManager");
 }
 
+void ResourceManager::ForEachCachedResource(const std::function<void(const std::string&, IResource*)>& visit) {
+    const std::lock_guard<std::mutex> lock(mMutex);
+    for (auto& [identifier, entry] : mResourceCache) {
+        if (const auto* resource = std::get_if<std::shared_ptr<IResource>>(&entry); resource && *resource) {
+            visit(identifier.Path, resource->get());
+        }
+    }
+}
+
 bool ResourceManager::IsLoaded() {
     return mArchiveManager != nullptr && mArchiveManager->IsLoaded();
 }
