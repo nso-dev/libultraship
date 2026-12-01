@@ -792,8 +792,19 @@ void GfxRenderingAPIOGL::Init() {
 void GfxRenderingAPIOGL::OnResize() {
 }
 
+#if defined(__linux__)
+/* NSO in-process module hook (defined by the embedding module): the noise (dither) pattern's frame
+ * number, so that a rewound stretch draws the same noise as the first time. */
+extern "C" bool NsoLusNoiseFrame(uint32_t* frame) __attribute__((weak));
+#endif
+
 void GfxRenderingAPIOGL::StartFrame() {
     mFrameCount++;
+#if defined(__linux__)
+    if (NsoLusNoiseFrame != nullptr) {
+        NsoLusNoiseFrame(&mFrameCount);
+    }
+#endif
 }
 
 void GfxRenderingAPIOGL::EndFrame() {
