@@ -570,5 +570,6 @@ extern "C" void gfx_texture_cache_clear();
  * restored (restored(p)) and changed since they were imported; the rest stay as a continuous run has them. */
 extern "C" void gfx_texture_cache_prune_changed(bool (*restored)(const void* p));
 extern "C" void gfx_shader_cache_clear();
+extern "C" bool gfx_nso_frame_texture(uint32_t* tex, int* width, int* height, bool* flipY);
 extern "C" int gfx_create_framebuffer(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height,
                                       uint8_t resize, bool forceFixedAspect = false);

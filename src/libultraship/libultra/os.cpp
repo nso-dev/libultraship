@@ -5,6 +5,7 @@
 #if defined(__linux__)
 /* NSO in-process module hook (defined by the embedding module). */
 extern "C" bool NsoLusWriteControllerInput(OSContPad* pad) __attribute__((weak));
+extern "C" uint8_t NsoLusControllerBits(void) __attribute__((weak));   /* the module's plugged-in pads */
 #endif
 
 // Establish a chrono duration for the N64 46.875MHz clock rate
@@ -23,6 +24,9 @@ int32_t osContInit(OSMesgQueue* mq, uint8_t* controllerBits, OSContStatus* statu
     // The SDL game-controller subsystem and mappings are brought up earlier, in Context::InitControlDeck,
     // so controllers work in pre-game UI. ControlDeck::Init stays here as it needs the game's controllerBits.
     Ship::Context::GetRawInstance()->GetControlDeck()->Init(controllerBits);
+#if defined(__linux__)
+    if (NsoLusControllerBits != nullptr) *controllerBits = NsoLusControllerBits();   /* NSO gives players 1-4 */
+#endif
 
     return 0;
 }
