@@ -14,6 +14,7 @@
 #include "fast/backends/gfx_window_manager_api.h"
 
 #include "fast/Fast3dGui.h"
+#include "fast/backends/gfx_nso.h"
 
 #include <fstream>
 
@@ -147,7 +148,11 @@ void Fast3dWindow::InitWindowManager() {
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
             mRenderingApi = new GfxRenderingAPIOGL();
-            mWindowManagerApi = new GfxWindowBackendSDL2();
+            if (NsoEmbedded()) {
+                mWindowManagerApi = new GfxWindowBackendNSO();   /* NSO: no SDL window */
+            } else {
+                mWindowManagerApi = new GfxWindowBackendSDL2();
+            }
             break;
 #endif
 #ifdef __APPLE__
@@ -201,6 +206,13 @@ bool Fast3dWindow::DrawAndRunGraphicsCommands(Gfx* commands, const std::unordere
     // Skip dropped frames
     if (!wnd->IsFrameReady()) {
         return false;
+    }
+
+    if (NsoEmbedded()) {   /* NSO: no ImGui, no window; one draw into the host's texture */
+        mInterpreter->StartFrame();
+        mInterpreter->Run(commands, mtxReplacements);
+        mInterpreter->EndFrame();
+        return true;
     }
 
     auto gui = wnd->GetGui();

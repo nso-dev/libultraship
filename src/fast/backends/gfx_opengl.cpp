@@ -26,6 +26,7 @@
 #include "ship/resource/factory/ShaderFactory.h"
 #include "fast/interpreter.h"
 #include "ship/config/ConsoleVariable.h"
+#include "fast/backends/gfx_nso.h"
 
 namespace Fast {
 int GfxRenderingAPIOGL::GetMaxTextureSize() {
@@ -292,7 +293,14 @@ std::string GfxRenderingAPIOGL::BuildFsShader(const CCFeatures& cc_features) {
         { "SHADER_LOD_FRAC", SHADER_LOD_FRAC },
         { "o_three_point_filtering", mCurrentFilterMode == FILTER_THREE_POINT },
         { "append_formula", (InvokeFunc)append_formula },
-#ifdef __APPLE__
+#if defined(NSO_CORE_GL)   /* NSO: raylib's OpenGL 3.3 core context */
+        { "GLSL_VERSION", "#version 330 core" },
+        { "attr", "in" },
+        { "opengles", false },
+        { "core_opengl", true },
+        { "texture", "texture" },
+        { "vOutColor", "vOutColor" },
+#elif defined(__APPLE__)
         { "GLSL_VERSION", "#version 410 core" },
         { "attr", "in" },
         { "opengles", false },
@@ -363,7 +371,12 @@ static std::string BuildVsShader(const CCFeatures& cc_features) {
                                      { "o_alpha", cc_features.opt_alpha },
                                      { "o_inputs", cc_features.numInputs },
                                      { "update_floats", (InvokeFunc)UpdateFloats },
-#ifdef __APPLE__
+#if defined(NSO_CORE_GL)
+                                     { "GLSL_VERSION", "#version 330 core" },
+                                     { "attr", "in" },
+                                     { "out", "out" },
+                                     { "opengles", false }
+#elif defined(__APPLE__)
                                      { "GLSL_VERSION", "#version 410 core" },
                                      { "attr", "in" },
                                      { "out", "out" },
@@ -761,7 +774,7 @@ void GfxRenderingAPIOGL::Init() {
     glGenBuffers(1, &mOpenglVbo);
     glBindBuffer(GL_ARRAY_BUFFER, mOpenglVbo);
 
-#if defined(__APPLE__) || defined(USE_OPENGLES)
+#if defined(__APPLE__) || defined(USE_OPENGLES) || defined(NSO_CORE_GL)
     glGenVertexArrays(1, &mOpenglVao);
     glBindVertexArray(mOpenglVao);
 #endif
@@ -773,6 +786,16 @@ void GfxRenderingAPIOGL::Init() {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     mFrameBuffers.resize(1); // for the default screen buffer
+    if (NsoEmbedded()) {
+        /* NSO: the "screen" is a texture the host draws, not a window's back buffer. */
+        CreateFramebuffer();
+        mFrameBuffers[0] = mFrameBuffers[1];
+        mFrameBuffers.resize(1);
+        mFrameBuffers[0].width = mFrameBuffers[0].height = 0;
+        glBindFramebuffer(GL_FRAMEBUFFER, mFrameBuffers[0].fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mFrameBuffers[0].clrbuf, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
 
     glGenRenderbuffers(1, &mPixelDepthRb);
     glBindRenderbuffer(GL_RENDERBUFFER, mPixelDepthRb);
@@ -798,7 +821,42 @@ void GfxRenderingAPIOGL::OnResize() {
 extern "C" bool NsoLusNoiseFrame(uint32_t* frame) __attribute__((weak));
 #endif
 
+/* NSO: the host's GL state around one game frame (raylib's rlgl keeps its own copy of little,
+ * so whatever Fast3D changes is put back; Fast3D's own state caches are reset since the host
+ * changed GL state in between). */
+static struct {
+    GLint drawFb, readFb, viewport[4], program, vao, arrayBuf, activeTex;
+    bool saved;
+} sNsoHost;
+
 void GfxRenderingAPIOGL::StartFrame() {
+    if (NsoEmbedded()) {
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &sNsoHost.drawFb);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &sNsoHost.readFb);
+        glGetIntegerv(GL_VIEWPORT, sNsoHost.viewport);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &sNsoHost.program);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &sNsoHost.vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &sNsoHost.arrayBuf);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &sNsoHost.activeTex);
+        sNsoHost.saved = true;
+#if defined(NSO_CORE_GL)
+        glBindVertexArray(mOpenglVao);
+#endif
+        glBindBuffer(GL_ARRAY_BUFFER, mOpenglVbo);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_DEPTH_CLAMP);
+        glDepthFunc(GL_LEQUAL);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        mLastActiveTexture = -1;
+        for (auto& t : mLastBoundTextures) t = 0;
+        mLastBlendEnabled = -1;
+        mLastScissorEnabled = -1;
+        mLastDepthTest = -1;
+        mLastDepthMask = -1;
+        mLastZmodeDecal = -1;
+        mLastLoadedShader = nullptr;
+        mPrimDepthDirty = true;
+    }
     mFrameCount++;
 #if defined(__linux__)
     if (NsoLusNoiseFrame != nullptr) {
@@ -808,7 +866,46 @@ void GfxRenderingAPIOGL::StartFrame() {
 }
 
 void GfxRenderingAPIOGL::EndFrame() {
+    if (NsoEmbedded()) {   /* no glFlush: the host draws the texture in this context next */
+        if (sNsoHost.saved) {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sNsoHost.drawFb);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, sNsoHost.readFb);
+            glViewport(sNsoHost.viewport[0], sNsoHost.viewport[1], sNsoHost.viewport[2], sNsoHost.viewport[3]);
+            glUseProgram(sNsoHost.program);
+#if defined(NSO_CORE_GL)
+            glBindVertexArray(sNsoHost.vao);
+#endif
+            glBindBuffer(GL_ARRAY_BUFFER, sNsoHost.arrayBuf);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glActiveTexture(sNsoHost.activeTex);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            sNsoHost.saved = false;
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_DEPTH_CLAMP);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_CULL_FACE);   /* raylib's default */
+        return;
+    }
     glFlush();
+}
+
+/* NSO: the finished picture for the host. flipY: GL rows bottom-up (draw with a negative
+ * source height). */
+bool GfxRenderingAPIOGL::NsoFrameTexture(int fbId, uint32_t* tex, int* width, int* height, bool* flipY) {
+    if (fbId < 0 || fbId >= (int)mFrameBuffers.size()) return false;
+    const FramebufferOGL& fb = mFrameBuffers[fbId];
+    if (fb.msaa_level > 1) return false;
+    *tex = fb.clrbuf;
+    *width = (int)fb.width;
+    *height = (int)fb.height;
+    *flipY = !fb.invertY;
+    return fb.clrbuf != 0 && fb.width > 0;
 }
 
 void GfxRenderingAPIOGL::FinishRender() {
@@ -857,7 +954,7 @@ void GfxRenderingAPIOGL::UpdateFramebufferParameters(int fb_id, uint32_t width, 
 
     glBindFramebuffer(GL_FRAMEBUFFER, fb.fbo);
 
-    if (fb_id != 0) {
+    if (fb_id != 0 || NsoEmbedded()) {
         if (fb.width != width || fb.height != height || fb.msaa_level != msaa_level) {
             if (msaa_level <= 1) {
                 glBindTexture(GL_TEXTURE_2D, fb.clrbuf);
@@ -1034,7 +1131,7 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst.fbo);
 
     // The 0 buffer is a double buffer so we need to choose the back to avoid imgui elements
-    if (fb_src_id == 0) {
+    if (fb_src_id == 0 && !NsoEmbedded()) {
         glReadBuffer(GL_BACK);
     } else {
         glReadBuffer(GL_COLOR_ATTACHMENT0);
