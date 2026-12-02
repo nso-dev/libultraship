@@ -5547,6 +5547,23 @@ extern "C" void gfx_texture_cache_clear() {
     Fast::mInstance.lock().get()->TextureCacheClear();
 }
 
+#ifdef ENABLE_OPENGL
+#include "fast/backends/gfx_opengl.h"
+/* NSO: the GL texture holding the last finished game picture (no readback). */
+extern "C" bool gfx_nso_frame_texture(uint32_t* tex, int* width, int* height, bool* flipY) {
+    auto gfx = Fast::mInstance.lock();
+    if (!gfx) return false;
+    auto* ogl = dynamic_cast<Fast::GfxRenderingAPIOGL*>(gfx->mRapi);
+    if (ogl == nullptr) return false;
+    int fb = 0;
+    if (gfx->mRendersToFb) {
+        if (gfx->mMsaaLevel <= 1) fb = gfx->mGameFb;
+        else if (!gfx->ViewportMatchesRendererResolution()) fb = gfx->mGameFbMsaaResolved;
+    }
+    return ogl->NsoFrameTexture(fb, tex, width, height, flipY);
+}
+#endif
+
 extern "C" void gfx_texture_cache_prune_changed(bool (*restored)(const void* p)) {
     Fast::mInstance.lock().get()->TextureCachePruneChanged(restored);
 }

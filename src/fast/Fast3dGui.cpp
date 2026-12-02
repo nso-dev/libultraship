@@ -1,4 +1,5 @@
 #include "fast/Fast3dGui.h"
+#include "fast/backends/gfx_nso.h"
 
 #include "fast/Fast3dWindow.h"
 #include "ship/Context.h"
@@ -35,6 +36,10 @@
 
 // NOLINTNEXTLINE
 IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+#endif
+
+#if defined(__linux__)
+extern "C" bool NsoLusEmbedHost(int* w, int* h);   /* NSO: gfx_sdl2.cpp */
 #endif
 
 namespace Fast {
@@ -86,6 +91,7 @@ void Fast3dGui::HandleWindowEvents(Fast::WindowEvent event) {
 }
 
 void Fast3dGui::ImGuiWMInit() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
         case WindowBackend::FAST3D_SDL_OPENGL:
             SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
@@ -117,6 +123,7 @@ void Fast3dGui::ImGuiWMInit() {
 }
 
 void Fast3dGui::ImGuiWMShutdown() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
@@ -139,6 +146,7 @@ void Fast3dGui::ImGuiWMShutdown() {
 }
 
 void Fast3dGui::ImGuiBackendInit() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     auto window = Ship::Context::GetRawInstance()->GetWindow();
     mInterpreter = std::dynamic_pointer_cast<Fast3dWindow>(window)->GetInterpreterWeak();
     switch (mImpl.Backend) {
@@ -174,6 +182,7 @@ void Fast3dGui::ImGuiBackendInit() {
 }
 
 void Fast3dGui::ImGuiBackendShutdown() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
@@ -196,6 +205,7 @@ void Fast3dGui::ImGuiBackendShutdown() {
 }
 
 void Fast3dGui::ImGuiBackendNewFrame() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
@@ -222,6 +232,7 @@ void Fast3dGui::ImGuiBackendNewFrame() {
 }
 
 void Fast3dGui::ImGuiWMNewFrame() {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
         case WindowBackend::FAST3D_SDL_OPENGL:
         case WindowBackend::FAST3D_SDL_METAL:
@@ -320,7 +331,7 @@ void Fast3dGui::CalculateGameViewport() {
     mainPos.y -= mTemporaryWindowPos.y;
     ImVec2 size = ImGui::GetContentRegionAvail();
 #if defined(__linux__)
-    extern "C" bool NsoLusEmbedHost(int* w, int* h);
+    /* NsoLusEmbedHost: declared at file scope (block-scope extern "C" is not valid C++) */
     int hostW = 0, hostH = 0;
     if (NsoLusEmbedHost(&hostW, &hostH)) {
         if (size.x > (float)hostW) size.x = (float)hostW;
@@ -385,7 +396,7 @@ void Fast3dGui::CalculateGameViewport() {
 
 #if defined(__linux__)
     {
-        extern "C" bool NsoLusEmbedHost(int* w, int* h);
+        /* NsoLusEmbedHost: declared at file scope (block-scope extern "C" is not valid C++) */
         int capW = 0, capH = 0;
         if (NsoLusEmbedHost(&capW, &capH)) {
             if (interpreter->mCurDimensions.width > (uint32_t)capW)
