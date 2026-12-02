@@ -26,9 +26,11 @@ void Audio::InitAudioPlayer() {
             mAudioPlayer = std::make_shared<CoreAudioAudioPlayer>(this->mAudioSettings);
             break;
 #endif
+#if !defined(NSO_CORE_GL)   /* NSO: the module hands the samples to NSO (audiobridge.cpp); no SDL audio */
         case AudioBackend::SDL:
             mAudioPlayer = std::make_shared<SDLAudioPlayer>(this->mAudioSettings);
             break;
+#endif
         default:
             mAudioPlayer = std::make_shared<NullAudioPlayer>(this->mAudioSettings);
             break;
@@ -51,7 +53,9 @@ void Audio::Init() {
 #ifdef __APPLE__
     mAvailableAudioBackends->push_back(AudioBackend::COREAUDIO);
 #endif
+#if !defined(NSO_CORE_GL)
     mAvailableAudioBackends->push_back(AudioBackend::SDL);
+#endif
     mAvailableAudioBackends->push_back(AudioBackend::NUL);
 
     SetCurrentAudioBackend(GetSavedAudioBackend());
