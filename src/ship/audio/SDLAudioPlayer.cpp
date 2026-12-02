@@ -1,3 +1,4 @@
+#if !defined(NSO_CORE_GL)   /* NSO: no SDL audio (the module hands samples to NSO) */
 #include "ship/audio/SDLAudioPlayer.h"
 #include <spdlog/spdlog.h>
 
@@ -60,3 +61,4 @@ void SDLAudioPlayer::DoPlay(const uint8_t* buf, size_t len) {
     }
 }
 } // namespace Ship
+#endif // !NSO_CORE_GL

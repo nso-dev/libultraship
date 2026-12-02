@@ -7,7 +7,11 @@
 #include "fast/interpreter.h"
 #include "fast/backends/gfx_sdl.h"
 #include "fast/backends/gfx_dxgi.h"
+#if defined(NSO_CORE_GL)
+#include "fast/backends/gfx_rlgl.h"   /* NSO: Fast3D through NSO's rlgl (no OpenGL calls, no SDL window) */
+#else
 #include "fast/backends/gfx_opengl.h"
+#endif
 #include "fast/backends/gfx_metal.h"
 #include "fast/backends/gfx_direct3d_common.h"
 #include "fast/backends/gfx_direct3d11.h"
@@ -147,12 +151,20 @@ void Fast3dWindow::InitWindowManager() {
 #endif
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
+#if defined(NSO_CORE_GL)
+            mRenderingApi = new GfxRenderingAPIRlgl();
+#else
             mRenderingApi = new GfxRenderingAPIOGL();
+#endif
+#if defined(NSO_CORE_GL)
+            mWindowManagerApi = new GfxWindowBackendNSO();   /* NSO: no SDL window (gfx_sdl2 is not built in) */
+#else
             if (NsoEmbedded()) {
                 mWindowManagerApi = new GfxWindowBackendNSO();   /* NSO: no SDL window */
             } else {
                 mWindowManagerApi = new GfxWindowBackendSDL2();
             }
+#endif
             break;
 #endif
 #ifdef __APPLE__

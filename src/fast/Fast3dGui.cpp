@@ -25,7 +25,21 @@
 #include "ship/port/mobile/MobileImpl.h"
 #endif
 
-#ifdef ENABLE_OPENGL
+#if defined(ENABLE_OPENGL) && defined(NSO_CORE_GL)
+/* NSO: no ImGui platform/renderer backends (every use below returns first on NsoEmbedded()), and
+ * none in the module's link: no SDL, no OpenGL calls of its own (PORT_CONTRACT.md 1). */
+#define ImGui_ImplOpenGL3_Init(...) true
+#define ImGui_ImplOpenGL3_NewFrame(...) ((void)0)
+#define ImGui_ImplOpenGL3_RenderDrawData(...) ((void)0)
+#define ImGui_ImplOpenGL3_Shutdown(...) ((void)0)
+#define ImGui_ImplSDL2_InitForOpenGL(...) true
+#define ImGui_ImplSDL2_InitForMetal(...) true
+#define ImGui_ImplSDL2_NewFrame(...) ((void)0)
+#define ImGui_ImplSDL2_ProcessEvent(...) false
+#define ImGui_ImplSDL2_SetGamepadMode(...) ((void)0)
+#define ImGui_ImplSDL2_Shutdown(...) ((void)0)
+#define SDL_SetHint(...) SDL_FALSE
+#elif defined(ENABLE_OPENGL)
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl2.h>
 #endif
