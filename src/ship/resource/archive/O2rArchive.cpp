@@ -4,7 +4,80 @@
 #include "ship/window/Window.h"
 #include "spdlog/spdlog.h"
 #include <unordered_map>
+#include <cstring>
 
+#if defined(NSO_RLGL)
+/* NSO: .o2r read by our own ZIP reader (nsozip.c): no libzip. Read only; the whole archive stays in memory. */
+namespace Ship {
+O2rArchive::O2rArchive(const std::string& archivePath) : Archive(archivePath) {
+}
+
+O2rArchive::~O2rArchive() {
+    SPDLOG_TRACE("destruct o2rarchive: {}", GetPath());
+    Close();
+}
+
+std::shared_ptr<File> O2rArchive::LoadFile(uint64_t hash) {
+    const std::string& filePath =
+        *Context::GetRawInstance()->GetResourceManager()->GetArchiveManager()->HashToString(hash);
+    return LoadFile(filePath);
+}
+
+std::shared_ptr<File> O2rArchive::LoadFile(const std::string& filePath) {
+    if (mNz == nullptr) {
+        SPDLOG_TRACE("Failed to open file {} from zip archive {}. Archive not open.", filePath, GetPath());
+        return nullptr;
+    }
+    const int idx = nsozip_find(mNz, filePath.c_str());
+    if (idx < 0) {
+        SPDLOG_TRACE("Failed to find file {} in zip archive  {}.", filePath, GetPath());
+        return nullptr;
+    }
+    const size_t size = nsozip_size(mNz, idx);
+    if (size == 0) {   // Filesize 0, no logging needed
+        return nullptr;
+    }
+    auto fileToLoad = std::make_shared<File>();
+    fileToLoad->Buffer = std::make_shared<std::vector<char>>(size);
+    if (!nsozip_read(mNz, idx, fileToLoad->Buffer->data())) {
+        SPDLOG_ERROR("Error reading file {} in zip archive  {}.", filePath, GetPath());
+        return nullptr;
+    }
+    fileToLoad->IsLoaded = true;
+    return fileToLoad;
+}
+
+bool O2rArchive::Open() {
+    mNz = nsozip_open(GetPath().c_str());
+    if (mNz == nullptr) {
+        SPDLOG_ERROR("Failed to load zip file \"{}\"", GetPath());
+        return false;
+    }
+    const int n = nsozip_count(mNz);
+    for (int i = 0; i < n; i++) {
+        const char* name = nsozip_name(mNz, i);
+        // directory entries are not files of the archive
+        if (name[0] == '\0' || name[strlen(name) - 1] == '/') {
+            continue;
+        }
+        IndexFile(name);
+    }
+    return true;
+}
+
+bool O2rArchive::Close() {
+    nsozip_close(mNz);
+    mNz = nullptr;
+    return true;
+}
+
+bool O2rArchive::WriteFile(const std::string& filePath, const std::vector<uint8_t>& data) {
+    (void)data;
+    SPDLOG_ERROR("NSO: archives are read only (cannot write \"{}\" to {})", filePath, GetPath());
+    return false;
+}
+} // namespace Ship
+#else
 namespace Ship {
 O2rArchive::O2rArchive(const std::string& archivePath) : Archive(archivePath) {
     mZipArchive = nullptr;
@@ -194,3 +267,5 @@ bool O2rArchive::WriteFile(const std::string& filePath, const std::vector<uint8_
 }
 
 } // namespace Ship
+
+#endif // !NSO_RLGL

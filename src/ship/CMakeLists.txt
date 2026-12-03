@@ -114,7 +114,7 @@ source_group("resource/type" FILES ${Source_Files__Resource__Types})
 file(GLOB Source_Files__Resource__Factories RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "resource/factory/*.cpp")
 source_group("resource/factory" FILES ${Source_Files__Resource__Factories})
 
-file(GLOB Source_Files__Resource__Archive RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "resource/archive/*.cpp")
+file(GLOB Source_Files__Resource__Archive RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "resource/archive/*.cpp" "resource/archive/*.c")
 source_group("resource/archive" FILES ${Source_Files__Resource__Archive})
 
 target_sources(libultraship PRIVATE ${Source_Files__Resource} ${Source_Files__Resource__Types} ${Source_Files__Resource__Factories} ${Source_Files__Resource__Archive})

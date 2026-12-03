@@ -8,7 +8,11 @@
 #include <mutex>
 #include <vector>
 
+#if defined(NSO_RLGL)
+#include "ship/resource/archive/nsozip.h"   /* NSO: our own reader instead of libzip */
+#else
 #include "zip.h"
+#endif
 
 #include "ship/resource/File.h"
 #include "ship/resource/Resource.h"
@@ -71,6 +75,9 @@ class O2rArchive final : virtual public Archive {
     std::shared_ptr<File> LoadFile(uint64_t hash);
 
   private:
+#if defined(NSO_RLGL)
+    NsoZip* mNz = nullptr;
+#else
     /** @brief Acquires a zip_t* handle from the pool, opening a new one if the pool is empty. */
     zip_t* GetZipHandle();
     /** @brief Returns a zip_t* handle back to the pool for reuse. */
@@ -78,5 +85,6 @@ class O2rArchive final : virtual public Archive {
     zip_t* mZipArchive;
     std::mutex mPoolMutex;
     std::vector<zip_t*> mZipArchivePool;
+#endif
 };
 } // namespace Ship
