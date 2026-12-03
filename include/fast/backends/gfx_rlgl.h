@@ -1,7 +1,7 @@
 #pragma once
 /* NSO: Fast3D's renderer on raylib's rlgl, in NSO's own GL context (PORT_CONTRACT.md 1: the
  * module calls NSO's raylib / rlgl, never OpenGL itself, never SDL). It replaces gfx_opengl in
- * the NSO build (NSO_CORE_GL): the same work, through rlgl's calls. What rlgl has no call for
+ * the NSO build (NSO_RLGL): the same work, through rlgl's calls. What rlgl has no call for
  * is done in the shaders:
  *   - polygon offset (decal z-mode): a second program per combiner writes gl_FragDepth with the
  *     same slope-scaled bias glPolygonOffset gave;
@@ -9,7 +9,7 @@
  *     camera, so near geometry is not cut off;
  *   - depth func: rlgl's GL_LEQUAL throughout (gfx_opengl used GL_LESS outside decals).
  * No MSAA (NSO scales the picture itself) and no depth readback (GetPixelDepth answers "far"). */
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
 #include "gfx_rendering_api.h"
 #include "../interpreter.h"
 

@@ -7,7 +7,7 @@
 #include "fast/interpreter.h"
 #include "fast/backends/gfx_sdl.h"
 #include "fast/backends/gfx_dxgi.h"
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
 #include "fast/backends/gfx_rlgl.h"   /* NSO: Fast3D through NSO's rlgl (no OpenGL calls, no SDL window) */
 #else
 #include "fast/backends/gfx_opengl.h"
@@ -150,12 +150,12 @@ void Fast3dWindow::InitWindowManager() {
 #endif
 #ifdef ENABLE_OPENGL
         case WindowBackend::FAST3D_SDL_OPENGL:
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
             mRenderingApi = new GfxRenderingAPIRlgl();
 #else
             mRenderingApi = new GfxRenderingAPIOGL();
 #endif
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
             mWindowManagerApi = new GfxWindowBackendNSO();   /* NSO: no SDL window (gfx_sdl2 is not built in) */
 #else
             if (NsoEmbedded()) {
