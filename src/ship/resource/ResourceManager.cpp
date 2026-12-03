@@ -8,6 +8,9 @@
 #include "ship/utils/Utils.h"
 #include "ship/config/ConsoleVariable.h"
 #include "ship/Context.h"
+#if defined(NSO_RLGL)
+#include "fast/nsores.h"
+#endif
 
 namespace Ship {
 
@@ -459,6 +462,9 @@ std::shared_ptr<ResourceLoader> ResourceManager::GetResourceLoader() {
 }
 
 size_t ResourceManager::UnloadResource(const ResourceIdentifier& identifier) {
+#if defined(NSO_RLGL)
+    NsoRes::Unload(identifier.Path.c_str());   // NsoRes keeps its own cache of the binary Texture/Vertex/DL/Matrix
+#endif
     // Store a shared pointer here so that erase doesn't destruct the resource.
     // The resource will attempt to load other resources on the destructor, and this will fail because we already hold
     // the mutex.
@@ -519,6 +525,9 @@ bool ResourceManager::IsAltAssetsEnabled() {
 #endif
 
 void ResourceManager::SetAltAssetsEnabled(bool isEnabled) {
+#if defined(NSO_RLGL)
+    NsoRes::SetAltAssets(isEnabled);
+#endif
     mAltAssetsEnabled = isEnabled;
 }
 
