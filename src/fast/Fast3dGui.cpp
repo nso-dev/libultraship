@@ -25,7 +25,7 @@
 #include "ship/port/mobile/MobileImpl.h"
 #endif
 
-#if defined(ENABLE_OPENGL) && defined(NSO_CORE_GL)
+#if defined(ENABLE_OPENGL) && defined(NSO_RLGL)
 /* NSO: no ImGui platform/renderer backends (every use below returns first on NsoEmbedded()), and
  * none in the module's link: no SDL, no OpenGL calls of its own (PORT_CONTRACT.md 1). */
 #define ImGui_ImplOpenGL3_Init(...) true

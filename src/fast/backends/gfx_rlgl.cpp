@@ -1,7 +1,7 @@
 /* NSO: Fast3D's rendering API on raylib's rlgl (see include/fast/backends/gfx_rlgl.h). Follows
  * gfx_opengl.cpp call for call; every GL call goes through NSO's rlgl. */
 #include "ship/window/Window.h"
-#if defined(ENABLE_OPENGL) && defined(NSO_CORE_GL)
+#if defined(ENABLE_OPENGL) && defined(NSO_RLGL)
 
 #include <stdint.h>
 #include <stdio.h>
@@ -20,7 +20,7 @@
 #include <rlgl.h>   /* NSO's raylib (shared): declarations only, the calls resolve to NSO's copy */
 
 namespace Fast {
-/* gfx_opengl.cpp's combiner helpers (shared, NSO_CORE_GL) */
+/* gfx_opengl.cpp's combiner helpers (shared, NSO_RLGL) */
 prism::ContextTypes* append_formula(prism::ContextTypes* _, prism::ContextTypes* a_arg, prism::ContextTypes* a_single,
                                     prism::ContextTypes* a_mult, prism::ContextTypes* a_mix,
                                     prism::ContextTypes* a_with_alpha, prism::ContextTypes* a_only_alpha,

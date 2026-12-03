@@ -5548,7 +5548,7 @@ extern "C" void gfx_texture_cache_clear() {
 }
 
 #ifdef ENABLE_OPENGL
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
 #include "fast/backends/gfx_rlgl.h"
 #else
 #include "fast/backends/gfx_opengl.h"
@@ -5557,7 +5557,7 @@ extern "C" void gfx_texture_cache_clear() {
 extern "C" bool gfx_nso_frame_texture(uint32_t* tex, int* width, int* height, bool* flipY) {
     auto gfx = Fast::mInstance.lock();
     if (!gfx) return false;
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
     auto* ogl = dynamic_cast<Fast::GfxRenderingAPIRlgl*>(gfx->mRapi);
 #else
     auto* ogl = dynamic_cast<Fast::GfxRenderingAPIOGL*>(gfx->mRapi);
