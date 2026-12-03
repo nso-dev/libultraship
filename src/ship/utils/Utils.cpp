@@ -18,6 +18,9 @@ size_t HashCombine(size_t lhs, size_t rhs) {
 }
 } // namespace Math
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or the game module (only LUS tests and the ImGui console, which is not built) */
+std::vector<std::string> splitText(const std::string& text, char separator, bool keepQuotes) { return {}; }
+#else
 std::vector<std::string> splitText(const std::string& text, char separator, bool keepQuotes) {
     std::vector<std::string> args;
     const size_t length = text.length();
@@ -63,10 +66,15 @@ std::vector<std::string> splitText(const std::string& text, char separator, bool
 
     return args;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: only ConsoleWindow called this, and that window is not built */
+std::string toLowerCase(std::string in) { return in; }
+#else
 std::string toLowerCase(std::string in) {
     std::string cpy(in);
     std::transform(cpy.begin(), cpy.end(), cpy.begin(), ::tolower);
     return cpy;
 }
+#endif
 } // namespace Ship
