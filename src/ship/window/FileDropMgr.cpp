@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: no SDL/DXGI file-drop path in the module */
 #include "ship/window/FileDropMgr.h"
 #include <cstdlib>
 #include <cstring>
@@ -116,3 +117,4 @@ void FileDropMgr::CallHandlers() {
 }
 
 } // namespace Ship
+#endif

@@ -363,6 +363,9 @@ bool Context::InitWindow(std::shared_ptr<Window> window) {
 }
 
 bool Context::InitFileDropMgr() {
+#if defined(NSO_RLGL)   /* NSO: no SDL/DXGI file-drop path; do not construct FileDropMgr */
+    return true;
+#else
     if (GetFileDropMgr() != nullptr) {
         return true;
     }
@@ -373,6 +376,7 @@ bool Context::InitFileDropMgr() {
         return false;
     }
     return true;
+#endif
 }
 
 bool Context::InitEventSystem() {
