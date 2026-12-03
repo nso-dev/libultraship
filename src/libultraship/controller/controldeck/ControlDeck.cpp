@@ -24,6 +24,7 @@ ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks,
 #endif
 }
 
+#if !defined(NSO_RLGL)   /* NSO: Engine passes its own mappings and names; these defaults are unused */
 ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks)
     : ControlDeck(additionalBitmasks,
 #if defined(NSO_RLGL)
@@ -51,6 +52,7 @@ ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks)
 
 ControlDeck::ControlDeck() : ControlDeck(std::vector<CONTROLLERBUTTONS_T>()) {
 }
+#endif
 
 OSContPad* ControlDeck::GetPads() {
     return mPads;

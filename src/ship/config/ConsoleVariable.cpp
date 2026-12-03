@@ -336,6 +336,9 @@ void ConsoleVariable::LoadFromPath(
         }
     }
 }
+#if defined(NSO_RLGL)   /* NSO: no legacy cvars.cfg to migrate (the format predates this port) */
+void ConsoleVariable::LoadLegacy() {}
+#else
 void ConsoleVariable::LoadLegacy() {
     auto conf = Context::GetPathRelativeToAppDirectory("cvars.cfg");
     if (DiskFile::Exists(conf)) {
@@ -380,4 +383,5 @@ void ConsoleVariable::LoadLegacy() {
         fs::remove(conf);
     }
 }
+#endif
 } // namespace Ship
