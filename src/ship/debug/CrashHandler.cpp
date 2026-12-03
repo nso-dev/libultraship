@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: no crash handler in the module */
 #include <spdlog/spdlog.h>
 #include "ship/utils/StringHelper.h"
 #include "ship/debug/CrashHandler.h"
@@ -450,3 +451,5 @@ void CrashHandler::RegisterCallback(CrashHandlerCallback callback) {
     mCallback = callback;
 }
 } // namespace Ship
+
+#endif

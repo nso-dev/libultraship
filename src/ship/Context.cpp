@@ -290,6 +290,9 @@ bool Context::InitControlDeck(std::shared_ptr<ControlDeck> controlDeck) {
 }
 
 bool Context::InitCrashHandler() {
+#if defined(NSO_RLGL)   /* NSO: a module installs no signal handlers in the host (NSO keeps its own) */
+    return true;
+#else
     if (GetCrashHandler() != nullptr) {
         return true;
     }
@@ -302,6 +305,7 @@ bool Context::InitCrashHandler() {
     }
 
     return true;
+#endif
 }
 
 bool Context::InitAudio(AudioSettings settings) {
