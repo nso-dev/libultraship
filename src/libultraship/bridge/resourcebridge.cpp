@@ -122,7 +122,11 @@ void ResourceGetGameVersions(uint32_t* versions, size_t versionsSize, size_t* ve
 }
 
 void ResourceLoadDirectoryAsync(const char* name) {
+#if defined(NSO_RLGL)
+    Ship::Context::GetRawInstance()->GetResourceManager()->LoadResources(name);   // no thread pool: synchronous
+#else
     Ship::Context::GetRawInstance()->GetResourceManager()->LoadResourcesAsync(name);
+#endif
 }
 
 uint32_t ResourceHasGameVersion(uint32_t hash) {

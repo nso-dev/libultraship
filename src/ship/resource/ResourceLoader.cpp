@@ -10,7 +10,9 @@
 #include "ship/resource/factory/ShaderFactory.h"
 #include <spdlog/spdlog.h>
 #include <tinyxml2.h>
+#if !defined(NSO_RLGL)   /* NSO: no .meta files either */
 #include "nlohmann/json.hpp"
+#endif
 
 namespace Ship {
 ResourceLoader::ResourceLoader() {
@@ -153,6 +155,7 @@ std::shared_ptr<ResourceInitData> ResourceLoader::CreateDefaultResourceInitData(
     return resourceInitData;
 }
 
+#if !defined(NSO_RLGL)   /* NSO: unused in the RLGL build */
 std::shared_ptr<ResourceInitData> ResourceLoader::ReadResourceInitData(const std::string& filePath,
                                                                        std::shared_ptr<File> metaFileToLoad) {
     auto initData = CreateDefaultResourceInitData();
@@ -181,6 +184,7 @@ std::shared_ptr<ResourceInitData> ResourceLoader::ReadResourceInitData(const std
 
     return initData;
 }
+#endif
 
 std::shared_ptr<IResource> ResourceLoader::LoadResource(std::string filePath, std::shared_ptr<File> fileToLoad,
                                                         std::shared_ptr<ResourceInitData> initData) {
@@ -189,6 +193,11 @@ std::shared_ptr<IResource> ResourceLoader::LoadResource(std::string filePath, st
         return nullptr;
     }
 
+#if defined(NSO_RLGL)
+    if (initData == nullptr) {
+        initData = ReadResourceInitDataLegacy(filePath, fileToLoad);   // no .meta files in the RLGL build
+    }
+#else
     if (initData == nullptr) {
         auto metaFilePath = filePath + ".meta";
         auto metaFileToLoad = Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(metaFilePath);
@@ -201,6 +210,8 @@ std::shared_ptr<IResource> ResourceLoader::LoadResource(std::string filePath, st
             initData = ReadResourceInitDataLegacy(filePath, fileToLoad);
         }
     }
+
+#endif
 
     if (fileToLoad == nullptr) {
         SPDLOG_ERROR("Failed to load file at path {}.", filePath);

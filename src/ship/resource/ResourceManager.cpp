@@ -50,6 +50,7 @@ size_t ResourceIdentifierHash::operator()(const ResourceIdentifier& rcd) const {
 ResourceManager::ResourceManager() {
 }
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 void ResourceManager::Init(const std::vector<std::string>& archivePaths,
                            const std::unordered_set<uint32_t>& validHashes, int32_t reservedThreadCount) {
     mResourceLoader = std::make_shared<ResourceLoader>();
@@ -65,6 +66,15 @@ void ResourceManager::Init(const std::vector<std::string>& archivePaths,
         mThreadPool->pause();
     }
 }
+#else
+void ResourceManager::Init(const std::vector<std::string>& archivePaths,
+                           const std::unordered_set<uint32_t>& validHashes, int32_t reservedThreadCount) {
+    (void)reservedThreadCount;   // no thread pool: resources load synchronously on the calling thread
+    mResourceLoader = std::make_shared<ResourceLoader>();
+    mArchiveManager = std::make_shared<ArchiveManager>();
+    GetArchiveManager()->Init(archivePaths, validHashes);
+}
+#endif
 
 ResourceManager::~ResourceManager() {
     SPDLOG_INFO("destruct ResourceManager");
@@ -195,6 +205,7 @@ std::shared_ptr<IResource> ResourceManager::LoadResourceProcess(const std::strin
     return LoadResourceProcess({ filePath, mDefaultCacheOwner, mDefaultCacheArchive }, loadExact, initData);
 }
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_future<std::shared_ptr<IResource>>
 ResourceManager::LoadResourceAsync(const ResourceIdentifier& identifier, bool loadExact, BS::priority_t priority,
                                    std::shared_ptr<ResourceInitData> initData) {
@@ -218,13 +229,19 @@ ResourceManager::LoadResourceAsync(const ResourceIdentifier& identifier, bool lo
         },
         priority);
 }
+#else
+#endif
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_future<std::shared_ptr<IResource>>
 ResourceManager::LoadResourceAsync(const std::string& filePath, bool loadExact, BS::priority_t priority,
                                    std::shared_ptr<ResourceInitData> initData) {
     return LoadResourceAsync({ filePath, mDefaultCacheOwner, mDefaultCacheArchive }, loadExact, priority, initData);
 }
+#else
+#endif
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_ptr<IResource> ResourceManager::LoadResource(const ResourceIdentifier& identifier, bool loadExact,
                                                          std::shared_ptr<ResourceInitData> initData) {
     auto resource = LoadResourceAsync(identifier, loadExact, BS::pr::highest, initData).get();
@@ -233,6 +250,16 @@ std::shared_ptr<IResource> ResourceManager::LoadResource(const ResourceIdentifie
     }
     return resource;
 }
+#else
+std::shared_ptr<IResource> ResourceManager::LoadResource(const ResourceIdentifier& identifier, bool loadExact,
+                                                         std::shared_ptr<ResourceInitData> initData) {
+    if (OtrSignatureCheck(identifier.Path.c_str())) {
+        return LoadResource({ identifier.Path.substr(7), identifier.Owner, identifier.Parent }, loadExact, initData);
+    }
+    auto cached = GetCachedResource(identifier, loadExact);
+    return cached ? cached : LoadResourceProcess(identifier, loadExact, initData);
+}
+#endif
 
 std::shared_ptr<IResource> ResourceManager::LoadResource(const std::string& filePath, bool loadExact,
                                                          std::shared_ptr<ResourceInitData> initData) {
@@ -328,6 +355,7 @@ ResourceManager::LoadResourcesProcess(const ResourceFilter& filter) {
     return loadedList;
 }
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
 ResourceManager::LoadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority) {
     return mThreadPool->submit_task(
@@ -336,20 +364,32 @@ ResourceManager::LoadResourcesAsync(const ResourceFilter& filter, BS::priority_t
         },
         priority);
 }
+#else
+#endif
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
 ResourceManager::LoadResourcesAsync(const std::string& searchMask, BS::priority_t priority) {
     return LoadResourcesAsync({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive }, priority);
 }
+#else
+#endif
 
 std::shared_ptr<std::vector<std::shared_ptr<IResource>>> ResourceManager::LoadResources(const std::string& searchMask) {
     return LoadResources({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive });
 }
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 std::shared_ptr<std::vector<std::shared_ptr<IResource>>> ResourceManager::LoadResources(const ResourceFilter& filter) {
     return LoadResourcesAsync(filter, BS::pr::highest).get();
 }
+#else
+std::shared_ptr<std::vector<std::shared_ptr<IResource>>> ResourceManager::LoadResources(const ResourceFilter& filter) {
+    return LoadResourcesProcess(filter);
+}
+#endif
 
+#if !defined(NSO_RLGL)   /* NSO: thread-pool version; the RLGL build loads synchronously (below) */
 void ResourceManager::DirtyResources(const ResourceFilter& filter) {
     mThreadPool->submit_task([this, filter]() -> void {
         auto list = GetArchiveManager()->ListFiles(filter.IncludeMasks, filter.ExcludeMasks);
@@ -365,6 +405,18 @@ void ResourceManager::DirtyResources(const ResourceFilter& filter) {
         }
     });
 }
+#else
+void ResourceManager::DirtyResources(const ResourceFilter& filter) {
+    for (const auto& key : *GetArchiveManager()->ListFiles(filter.IncludeMasks, filter.ExcludeMasks)) {
+        auto resource = GetCachedResource({ key, filter.Owner, filter.Parent });
+        if (resource != nullptr) {
+            resource->Dirty();
+        } else {
+            UnloadResource({ key, filter.Owner, filter.Parent });
+        }
+    }
+}
+#endif
 
 void ResourceManager::DirtyResources(const std::string& searchMask) {
     DirtyResources({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive });

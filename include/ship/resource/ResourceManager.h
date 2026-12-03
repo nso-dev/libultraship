@@ -13,9 +13,11 @@
 #include "ship/resource/archive/Archive.h"
 #include "ship/resource/archive/ArchiveManager.h"
 
+#if !defined(NSO_RLGL)   /* NSO: no thread pool in the RLGL build (resources load synchronously) */
 #define BS_THREAD_POOL_ENABLE_PRIORITY
 #define BS_THREAD_POOL_ENABLE_PAUSE
 #include <BS_thread_pool.hpp>
+#endif
 
 namespace Ship {
 struct File;
@@ -193,9 +195,11 @@ class ResourceManager {
      * @param initData  Optional metadata overrides.
      * @return Shared future that will resolve to the loaded IResource (or nullptr on failure).
      */
+#if !defined(NSO_RLGL)
     std::shared_future<std::shared_ptr<IResource>>
     LoadResourceAsync(const std::string& filePath, bool loadExact = false, BS::priority_t priority = BS::pr::normal,
                       std::shared_ptr<ResourceInitData> initData = nullptr);
+#endif
 
     /**
      * @brief Schedules an asynchronous resource load by ResourceIdentifier.
@@ -205,9 +209,11 @@ class ResourceManager {
      * @param initData   Optional metadata overrides.
      * @return Shared future that will resolve to the loaded IResource (or nullptr on failure).
      */
+#if !defined(NSO_RLGL)
     std::shared_future<std::shared_ptr<IResource>>
     LoadResourceAsync(const ResourceIdentifier& identifier, bool loadExact = false,
                       BS::priority_t priority = BS::pr::normal, std::shared_ptr<ResourceInitData> initData = nullptr);
+#endif
 
     /**
      * @brief Removes a resource from the cache by ResourceIdentifier.
@@ -261,8 +267,10 @@ class ResourceManager {
      * @param priority   Thread-pool scheduling priority.
      * @return Shared future resolving to a vector of loaded IResource objects.
      */
+#if !defined(NSO_RLGL)
     std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
     LoadResourcesAsync(const std::string& searchMask, BS::priority_t priority = BS::pr::normal);
+#endif
 
     /**
      * @brief Asynchronously loads all resources matching a filter.
@@ -270,8 +278,10 @@ class ResourceManager {
      * @param priority Thread-pool scheduling priority.
      * @return Shared future resolving to a vector of loaded IResource objects.
      */
+#if !defined(NSO_RLGL)
     std::shared_future<std::shared_ptr<std::vector<std::shared_ptr<IResource>>>>
     LoadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority = BS::pr::normal);
+#endif
 
     /**
      * @brief Marks as dirty all cached resources whose paths match a glob mask.
@@ -305,14 +315,18 @@ class ResourceManager {
      * @param searchMask Glob pattern.
      * @param priority   Thread-pool scheduling priority.
      */
+#if !defined(NSO_RLGL)
     void UnloadResourcesAsync(const std::string& searchMask, BS::priority_t priority = BS::pr::normal);
+#endif
 
     /**
      * @brief Asynchronously unloads all resources matching a filter.
      * @param filter   ResourceFilter.
      * @param priority Thread-pool scheduling priority.
      */
+#if !defined(NSO_RLGL)
     void UnloadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority = BS::pr::normal);
+#endif
 
     /**
      * @brief Checks whether a file is a valid OTR archive by reading its header signature.
@@ -423,7 +437,9 @@ class ResourceManager {
         mResourceCache;
     std::shared_ptr<ResourceLoader> mResourceLoader;
     std::shared_ptr<ArchiveManager> mArchiveManager;
+#if !defined(NSO_RLGL)
     std::shared_ptr<BS::thread_pool> mThreadPool;
+#endif
     std::mutex mMutex;
     bool mAltAssetsEnabled = false;
     // Private information for which owner and archive are default.

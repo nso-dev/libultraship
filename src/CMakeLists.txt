@@ -89,8 +89,10 @@ if (GFX_DEBUG_DISASSEMBLER)
     target_link_libraries(libultraship PRIVATE libgfxd)
 endif()
 
-find_package(libzip REQUIRED)
-target_link_libraries(libultraship PRIVATE libzip::zip)
+if(NOT CMAKE_CXX_FLAGS MATCHES "NSO_RLGL")   # NSO: the RLGL build reads .o2r with nsozip.c, no libzip
+    find_package(libzip REQUIRED)
+    target_link_libraries(libultraship PRIVATE libzip::zip)
+endif()
 
 find_package(nlohmann_json REQUIRED)
 target_link_libraries(libultraship PUBLIC nlohmann_json::nlohmann_json)
