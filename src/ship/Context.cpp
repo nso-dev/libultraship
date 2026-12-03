@@ -322,6 +322,12 @@ bool Context::InitCrashHandler() {
 #endif
 }
 
+#if defined(NSO_RLGL)   /* NSO: host raylib AudioStream plays the captured frames; no Ship::Audio */
+bool Context::InitAudio(AudioSettings settings) {
+    (void)settings;
+    return true;
+}
+#else
 bool Context::InitAudio(AudioSettings settings) {
     if (GetAudio() != nullptr) {
         return true;
@@ -337,6 +343,7 @@ bool Context::InitAudio(AudioSettings settings) {
     GetAudio()->Init();
     return true;
 }
+#endif
 
 bool Context::InitConsole() {
     if (GetConsole() != nullptr) {
