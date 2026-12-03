@@ -4151,7 +4151,7 @@ bool gfx_set_timg_otr_filepath_handler_custom(F3DGfx** cmd0) {
         gfx->GfxDpSetTextureImage(fmt, size, width, fileName, texFlags, rawTexMetadata,
                                   reinterpret_cast<char*>(texture->ImageData));
     } else {
-        SPDLOG_ERROR("G_SETTIMG_OTR_FILEPATH: Texture is null");
+        SPDLOG_ERROR("G_SETTIMG_OTR_FILEPATH: Texture is null: {}", fileName);
     }
     return false;
 }

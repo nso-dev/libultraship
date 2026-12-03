@@ -6,12 +6,23 @@
 #include "fast/resource/type/Texture.h"
 #include "ship/utils/StrHash64.h"
 #include "ship/window/Window.h"
+#if defined(NSO_RLGL)
+#include "fast/nsores.h"
+#endif
 
 std::shared_ptr<Ship::IResource> ResourceLoad(const char* name) {
+#if defined(NSO_RLGL)
+    return NsoRes::LoadResource(name);   // Textures from NsoRes, anything else on to the ResourceManager
+#endif
     return Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(name);
 }
 
 std::shared_ptr<Ship::IResource> ResourceLoad(uint64_t crc) {
+#if defined(NSO_RLGL)
+    if (const char* n = Ship::Context::GetRawInstance()->GetResourceManager()->GetArchiveManager()->HashToCString(crc)) {
+        return NsoRes::LoadResource(n);
+    }
+#endif
     return Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(crc);
 }
 
@@ -42,10 +53,16 @@ uint8_t ResourceGetIsCustomByCrc(uint64_t crc) {
 }
 
 void* ResourceGetDataByName(const char* name) {
+#if defined(NSO_RLGL)
+    return NsoRes::RawPointer(name);
+#endif
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceRawPointer(name);
 }
 
 void* ResourceGetDataByCrc(uint64_t crc) {
+#if defined(NSO_RLGL)
+    return NsoRes::RawPointer(crc);
+#endif
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceRawPointer(crc);
 }
 

@@ -5,6 +5,7 @@
 #include <tinyxml2.h>
 
 namespace Fast {
+#if !defined(NSO_RLGL)   /* NSO: binary Vertex is read by NsoRes */
 std::shared_ptr<Ship::IResource>
 ResourceFactoryBinaryVertexV0::ReadResource(std::shared_ptr<Ship::File> file,
                                             std::shared_ptr<Ship::ResourceInitData> initData) {
@@ -35,6 +36,8 @@ ResourceFactoryBinaryVertexV0::ReadResource(std::shared_ptr<Ship::File> file,
 
     return vertex;
 }
+
+#endif
 
 std::shared_ptr<Ship::IResource>
 ResourceFactoryXMLVertexV0::ReadResource(std::shared_ptr<Ship::File> file,

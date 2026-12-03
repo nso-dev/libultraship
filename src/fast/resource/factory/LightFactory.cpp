@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: read by NsoRes (src/fast/nsores.cpp) instead */
 #include "fast/resource/factory/LightFactory.h"
 #include "fast/resource/type/Light.h"
 
@@ -15,3 +16,4 @@ Fast::ResourceFactoryBinaryLightV0::ReadResource(std::shared_ptr<Ship::File> fil
 
     return light;
 }
+#endif   /* !NSO_RLGL */

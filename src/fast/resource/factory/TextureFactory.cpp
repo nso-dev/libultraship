@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: read by NsoRes (src/fast/nsores.cpp) instead */
 #include "fast/resource/factory/TextureFactory.h"
 #include "fast/resource/type/Texture.h"
 #include "spdlog/spdlog.h"
@@ -47,3 +48,4 @@ ResourceFactoryBinaryTextureV1::ReadResource(std::shared_ptr<Ship::File> file,
     return texture;
 }
 } // namespace Fast
+#endif   /* !NSO_RLGL */

@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: read by NsoRes (src/fast/nsores.cpp) instead */
 #include "fast/resource/factory/MatrixFactory.h"
 #include "fast/resource/type/Matrix.h"
 #include "spdlog/spdlog.h"
@@ -26,3 +27,4 @@ ResourceFactoryBinaryMatrixV0::ReadResource(std::shared_ptr<Ship::File> file,
     return matrix;
 }
 } // namespace Fast
+#endif   /* !NSO_RLGL */

@@ -166,6 +166,7 @@ int8_t GetEndOpcodeByUCode(UcodeHandlers ucode) {
     return -1;
 }
 
+#if !defined(NSO_RLGL)   /* NSO: binary DisplayList is read by NsoRes */
 std::shared_ptr<Ship::IResource>
 ResourceFactoryBinaryDisplayListV0::ReadResource(std::shared_ptr<Ship::File> file,
                                                  std::shared_ptr<Ship::ResourceInitData> initData) {
@@ -221,6 +222,8 @@ ResourceFactoryBinaryDisplayListV0::ReadResource(std::shared_ptr<Ship::File> fil
 
     return displayList;
 }
+
+#endif
 
 std::shared_ptr<Ship::IResource>
 ResourceFactoryXMLDisplayListV0::ReadResource(std::shared_ptr<Ship::File> file,

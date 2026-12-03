@@ -1,4 +1,5 @@
 #include "fast/nsores.h"
+#include "fast/resource/type/Light.h"
 
 #if defined(NSO_RLGL)
 #include <array>
@@ -6,6 +7,8 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <cstdio>
+#include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -31,6 +34,7 @@ struct Binary {   // one parsed Vertex / DisplayList / Matrix; the vectors never
     std::vector<Vtx> vtx;
     std::vector<Gfx> gfx;
     std::array<uint32_t, 16> mtx{};
+    std::vector<char> raw;   // Light: the LightEntry bytes
     void* ptr = nullptr;   // what RawPointer returns
 };
 std::mutex gMutex;
@@ -80,7 +84,8 @@ Binary* LoadBinary(const std::string& path) {
     if (!file || !Header(*file, &type, &version) || version != 0 ||
         (type != static_cast<uint32_t>(Fast::ResourceType::Vertex) &&
          type != static_cast<uint32_t>(Fast::ResourceType::DisplayList) &&
-         type != static_cast<uint32_t>(Fast::ResourceType::Matrix))) {
+         type != static_cast<uint32_t>(Fast::ResourceType::Matrix) &&
+         type != static_cast<uint32_t>(Fast::ResourceType::Light))) {
         std::lock_guard<std::mutex> lock(gMutex);
         gNot.insert("b:" + path);
         return nullptr;
@@ -124,6 +129,10 @@ Binary* LoadBinary(const std::string& path) {
         if (pos + 64 > b.size()) return nullptr;
         std::memcpy(out->mtx.data(), b.data() + pos, 64);
         out->ptr = out->mtx.data();
+    } else if (type == static_cast<uint32_t>(Fast::ResourceType::Light)) {
+        if (pos + sizeof(Fast::LightEntry) > b.size()) return nullptr;
+        out->raw.assign(b.begin() + pos, b.begin() + pos + sizeof(Fast::LightEntry));
+        out->ptr = out->raw.data();
     } else {
         return nullptr;
     }
@@ -205,13 +214,33 @@ std::shared_ptr<Ship::IResource> LoadTexture(const std::string& path) {
 }
 } // namespace
 
+static void Trace(const char* kind, const char* path) {   // NSO_RES_TRACE=1: list what is left on the old ResourceManager
+    static const bool on = getenv("NSO_RES_TRACE") != nullptr;
+    static std::unordered_set<std::string> seen;
+    if (on && seen.insert(std::string(kind) + path).second) {
+        fprintf(stderr, "NSORES-FALLBACK %s %s\n", kind, path);
+    }
+}
+
 void* RawPointer(const char* path) {
     if (!gAlt) {
         if (Binary* b = LoadBinary(Clean(path))) {
             return b->ptr;
         }
+        if (auto t = LoadTexture(Clean(path))) {   // a texture asked for by pointer (palettes, tlut data)
+            return t->GetRawPointer();
+        }
     }
+    Trace("raw", path);
     return Manager()->GetResourceRawPointer(path);
+}
+
+void* BinaryPointer(const char* path) {
+    if (gAlt) {
+        return nullptr;
+    }
+    Binary* b = LoadBinary(Clean(path));
+    return b ? b->ptr : nullptr;
 }
 
 void* RawPointer(uint64_t crc) {
@@ -225,6 +254,7 @@ std::shared_ptr<Ship::IResource> LoadResource(const char* path) {
             return t;
         }
     }
+    Trace("load", path);
     return Manager()->LoadResourceProcess(path);
 }
 

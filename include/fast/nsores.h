@@ -13,6 +13,7 @@ class IResource;
 namespace NsoRes {
 /* Vtx* / Gfx* / Mtx* of the resource at path ("__OTR__" prefix allowed), else the ResourceManager's raw pointer. */
 void* RawPointer(const char* path);
+void* BinaryPointer(const char* path);   /* only NsoRes' own Vertex/DisplayList/Matrix/Light, else nullptr */
 void* RawPointer(uint64_t crc);   /* by the path hash */
 /* The resource as the interpreter's Fast::Texture (an IResource), else the ResourceManager's. */
 std::shared_ptr<Ship::IResource> LoadResource(const char* path);
