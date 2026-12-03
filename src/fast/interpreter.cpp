@@ -5568,7 +5568,18 @@ extern "C" bool gfx_nso_frame_texture(uint32_t* tex, int* width, int* height, bo
         if (gfx->mMsaaLevel <= 1) fb = gfx->mGameFb;
         else if (!gfx->ViewportMatchesRendererResolution()) fb = gfx->mGameFbMsaaResolved;
     }
-    return ogl->NsoFrameTexture(fb, tex, width, height, flipY);
+    if (!ogl->NsoFrameTexture(fb, tex, width, height, flipY)) return false;
+#if !defined(NSO_RLGL)
+    /* OpenGL's ResolveMSAAColorBuffer is a straight blit (no Y flip). The resolved
+     * buffer is tagged invertY=false but keeps mGameFb's rows (invertY true when
+     * the viewport does not match: top-down). flipY must follow that content
+     * (false), or NSO draws it with a negative source height and it appears
+     * upside down. The rlgl resolve goes through CopyFramebuffer, which does
+     * flip, so its invertY tag already matches the pixels. */
+    if (fb == gfx->mGameFbMsaaResolved)
+        *flipY = false;
+#endif
+    return true;
 }
 #endif
 
