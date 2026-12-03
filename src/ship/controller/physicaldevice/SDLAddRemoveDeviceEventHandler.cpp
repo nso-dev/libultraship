@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: no SDL device hotplug handler in the module */
 #include "ship/controller/physicaldevice/SDLAddRemoveDeviceEventHandler.h"
 #include <SDL2/SDL.h>
 #include "ship/Context.h"
@@ -48,3 +49,5 @@ void SDLAddRemoveDeviceEventHandler::UpdateElement() {
     }
 }
 } // namespace Ship
+
+#endif

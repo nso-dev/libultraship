@@ -34,10 +34,12 @@ Gui::Gui(std::vector<std::shared_ptr<GuiWindow>> guiWindows) : mNeedsConsoleVari
     }
 
 #endif
+#if !defined(NSO_RLGL)   /* NSO: no SDL hotplug handler */
     if (GetGuiWindow("SDLAddRemoveDeviceEventHandler") == nullptr) {
         AddGuiWindow(std::make_shared<SDLAddRemoveDeviceEventHandler>("gOpenWindows.SDLAddRemoveDeviceEventHandler",
                                                                       "SDLAddRemoveDeviceEventHandler"));
     }
+#endif
 
 #if !defined(NSO_RLGL)
     if (GetGuiWindow("Console") == nullptr) {

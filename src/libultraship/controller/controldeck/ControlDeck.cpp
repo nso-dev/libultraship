@@ -17,13 +17,20 @@ ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks,
         bitmasks.push_back(bitmask);
     }
     bitmasks.insert(bitmasks.end(), additionalBitmasks.begin(), additionalBitmasks.end());
+#if !defined(NSO_RLGL)   /* NSO: no per-port Controller objects (button/stick/rumble/LED mappings) */
     for (int32_t i = 0; i < MAXCONTROLLERS; i++) {
         mPorts.push_back(std::make_shared<Ship::ControlPort>(i, std::make_shared<Controller>(i, bitmasks)));
     }
+#endif
 }
 
 ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks)
-    : ControlDeck(additionalBitmasks, std::make_shared<LUS::ControllerDefaultMappings>(),
+    : ControlDeck(additionalBitmasks,
+#if defined(NSO_RLGL)
+                  std::shared_ptr<Ship::ControllerDefaultMappings>(),
+#else
+                  std::make_shared<LUS::ControllerDefaultMappings>(),
+#endif
                   std::unordered_map<CONTROLLERBUTTONS_T, std::string>({
                       { BTN_A, "A" },
                       { BTN_B, "B" },
@@ -53,6 +60,9 @@ void ControlDeck::WriteToPad(void* pad) {
     WriteToOSContPad((OSContPad*)pad);
 }
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+void ControlDeck::WriteToOSContPad(OSContPad* pad) {}
+#else
 void ControlDeck::WriteToOSContPad(OSContPad* pad) {
     SDL_PumpEvents();
     Ship::WheelHandler::GetInstance()->Update();
@@ -71,4 +81,5 @@ void ControlDeck::WriteToOSContPad(OSContPad* pad) {
         }
     }
 }
+#endif
 } // namespace LUS

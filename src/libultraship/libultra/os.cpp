@@ -88,6 +88,9 @@ int32_t osAiSetNextBuffer(void* buff, size_t len) {
     return 0;
 }
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+int32_t __osMotorAccess(OSPfs* pfs, uint32_t vibrate) { return 0; }
+#else
 int32_t __osMotorAccess(OSPfs* pfs, uint32_t vibrate) {
     auto io = Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(pfs->channel)->GetRumble();
     if (vibrate) {
@@ -98,6 +101,7 @@ int32_t __osMotorAccess(OSPfs* pfs, uint32_t vibrate) {
 
     return 0;
 }
+#endif
 
 int32_t osMotorInit(OSMesgQueue* ctrlrqueue, OSPfs* pfs, int32_t channel) {
     pfs->channel = channel;

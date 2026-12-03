@@ -12,16 +12,21 @@ namespace Ship {
 ControlDeck::ControlDeck(std::vector<CONTROLLERBUTTONS_T> additionalBitmasks,
                          std::shared_ptr<ControllerDefaultMappings> controllerDefaultMappings,
                          std::unordered_map<CONTROLLERBUTTONS_T, std::string> buttonNames) {
+#if !defined(NSO_RLGL)   /* NSO: no device manager, SDL device settings or default mappings in the module */
     mConnectedPhysicalDeviceManager = std::make_shared<ConnectedPhysicalDeviceManager>();
     mGlobalSDLDeviceSettings = std::make_shared<GlobalSDLDeviceSettings>();
     mControllerDefaultMappings = controllerDefaultMappings == nullptr ? std::make_shared<ControllerDefaultMappings>()
                                                                       : controllerDefaultMappings;
+#endif
 }
 
 ControlDeck::~ControlDeck() {
     SPDLOG_TRACE("destruct control deck");
 }
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+void ControlDeck::Init(uint8_t* controllerBits) { mControllerBits = controllerBits; *mControllerBits |= 1 << 0; }
+#else
 void ControlDeck::Init(uint8_t* controllerBits) {
     mControllerBits = controllerBits;
     *mControllerBits |= 1 << 0;
@@ -39,7 +44,11 @@ void ControlDeck::Init(uint8_t* controllerBits) {
         mPorts[0]->GetConnectedController()->AddDefaultMappings(PhysicalDeviceType::SDLGamepad);
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+bool ControlDeck::ProcessKeyboardEvent(KbEventType eventType, KbScancode scancode) { return false; }
+#else
 bool ControlDeck::ProcessKeyboardEvent(KbEventType eventType, KbScancode scancode) {
     bool result = false;
     for (auto port : mPorts) {
@@ -52,7 +61,11 @@ bool ControlDeck::ProcessKeyboardEvent(KbEventType eventType, KbScancode scancod
 
     return result;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+bool ControlDeck::ProcessMouseButtonEvent(bool isPressed, MouseBtn button) { return false; }
+#else
 bool ControlDeck::ProcessMouseButtonEvent(bool isPressed, MouseBtn button) {
     bool result = false;
     for (auto port : mPorts) {
@@ -65,6 +78,7 @@ bool ControlDeck::ProcessMouseButtonEvent(bool isPressed, MouseBtn button) {
 
     return result;
 }
+#endif
 
 bool ControlDeck::AllGameInputBlocked() {
     return !mGameInputBlockers.empty();
@@ -104,9 +118,13 @@ bool ControlDeck::MouseGameInputBlocked() {
 }
 #endif
 
+#if defined(NSO_RLGL)   /* NSO: pads come from the NSO hook; no LUS controller/mapping stack */
+std::shared_ptr<Controller> ControlDeck::GetControllerByPort(uint8_t port) { return nullptr; }
+#else
 std::shared_ptr<Controller> ControlDeck::GetControllerByPort(uint8_t port) {
     return mPorts[port]->GetConnectedController();
 }
+#endif
 
 void ControlDeck::BlockGameInput(int32_t blockId) {
     mGameInputBlockers[blockId] = true;
