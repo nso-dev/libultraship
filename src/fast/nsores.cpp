@@ -23,6 +23,13 @@
 #include "ship/resource/File.h"
 #include "ship/resource/ResourceManager.h"
 #include "ship/resource/archive/ArchiveManager.h"
+#include "ship/resource/ResourceFactory.h"
+#include "ship/resource/factory/JsonFactory.h"
+#include "ship/resource/factory/ShaderFactory.h"
+#include "ship/utils/binarytools/MemoryStream.h"
+#include "ship/utils/binarytools/BinaryReader.h"
+#include <tinyxml2.h>
+#include <spdlog/spdlog.h>
 
 namespace Fast {
 int8_t GetEndOpcodeByUCode(UcodeHandlers ucode);   // DisplayListFactory.cpp
@@ -271,4 +278,233 @@ void SetAltAssets(bool enabled) {
     gAlt = enabled;
 }
 } // namespace NsoRes
+/* The ResourceManager and ResourceLoader of the RLGL build: one synchronous cache (path -> resource) and the
+ * (format, type, version) -> factory table. The old ResourceManager.cpp / ResourceLoader.cpp stay under #else. */
+namespace Ship {
+ResourceIdentifier::ResourceIdentifier(const std::string& path, const uintptr_t owner, const std::shared_ptr<Archive> parent)
+    : Path(path), Owner(owner), Parent(parent), mHash(CalculateHash()) {
+}
+ResourceIdentifier::ResourceIdentifier(std::string&& path, const uintptr_t owner, const std::shared_ptr<Archive> parent)
+    : Path(std::move(path)), Owner(owner), Parent(parent), mHash(CalculateHash()) {
+}
+bool ResourceIdentifier::operator==(const ResourceIdentifier& rhs) const {
+    return Owner == rhs.Owner && Path == rhs.Path && Parent == rhs.Parent;
+}
+size_t ResourceIdentifier::GetHash() const {
+    return mHash;
+}
+size_t ResourceIdentifier::CalculateHash() {
+    return std::hash<std::string>{}(Path) ^ (Owner * 31) ^ std::hash<void*>{}(Parent.get());
+}
+size_t ResourceIdentifierHash::operator()(const ResourceIdentifier& rcd) const {
+    return rcd.GetHash();
+}
+
+ResourceLoader::ResourceLoader() {
+    RegisterResourceFactory(std::make_shared<ResourceFactoryBinaryJsonV0>(), RESOURCE_FORMAT_BINARY, "Json",
+                            static_cast<uint32_t>(ResourceType::Json), 0);
+    RegisterResourceFactory(std::make_shared<ResourceFactoryBinaryShaderV0>(), RESOURCE_FORMAT_BINARY, "Shader",
+                            static_cast<uint32_t>(ResourceType::Shader), 0);
+}
+ResourceLoader::~ResourceLoader() {
+}
+bool ResourceLoader::RegisterResourceFactory(std::shared_ptr<ResourceFactory> factory, uint32_t format,
+                                             std::string typeName, uint32_t type, uint32_t version) {
+    mResourceTypes.emplace(typeName, type);
+    return mFactories.emplace(ResourceFactoryKey{ format, type, version }, factory).second;
+}
+uint32_t ResourceLoader::GetResourceType(const std::string& type) {
+    auto it = mResourceTypes.find(type);
+    return it != mResourceTypes.end() ? it->second : static_cast<uint32_t>(ResourceType::None);
+}
+std::shared_ptr<IResource> ResourceLoader::LoadResource(std::string filePath, std::shared_ptr<File> file,
+                                                        std::shared_ptr<ResourceInitData> init) {
+    if (file == nullptr || file->Buffer == nullptr || file->Buffer->empty()) {
+        return nullptr;
+    }
+    const std::vector<char>& b = *file->Buffer;
+    std::shared_ptr<tinyxml2::XMLDocument> xml;
+    if (b[0] == '<') {
+        xml = std::make_shared<tinyxml2::XMLDocument>();
+        if (xml->Parse(b.data(), b.size()) != tinyxml2::XML_SUCCESS) {
+            SPDLOG_ERROR("NsoRes: bad XML in {}", filePath);
+            return nullptr;
+        }
+    }
+    if (init == nullptr) {   // no init data given: read it from the OTR header or the XML root
+        init = std::make_shared<ResourceInitData>();
+        init->Path = filePath;
+        init->Format = xml ? RESOURCE_FORMAT_XML : RESOURCE_FORMAT_BINARY;
+        init->ByteOrder = Endianness::Native;
+        init->IsCustom = xml != nullptr;
+        init->Id = 0;
+        if (xml) {
+            init->Type = GetResourceType(xml->FirstChildElement()->Name());
+            init->ResourceVersion = xml->FirstChildElement()->IntAttribute("Version");
+        } else {
+            if (b.size() < OTR_HEADER_SIZE) {
+                return nullptr;
+            }
+            init->ByteOrder = (Endianness)b[0];
+            init->IsCustom = b[1] != 0;
+            auto stream = std::make_shared<MemoryStream>(file->Buffer);
+            BinaryReader header(stream);
+            header.SetEndianness(init->ByteOrder);
+            header.Seek(4, SeekOffsetType::Start);
+            init->Type = header.ReadUInt32();
+            init->ResourceVersion = header.ReadUInt32();
+            init->Id = header.ReadUInt64();
+            file->BufferOffset = OTR_HEADER_SIZE;
+        }
+    }
+    if (init->Format == RESOURCE_FORMAT_XML) {
+        file->Reader = xml;
+    } else {
+        auto reader = std::make_shared<BinaryReader>(std::make_shared<MemoryStream>(file->Buffer, file->BufferOffset));
+        reader->SetEndianness(init->ByteOrder);
+        file->Reader = reader;
+    }
+    auto it = mFactories.find(ResourceFactoryKey{ init->Format, init->Type, (uint32_t)init->ResourceVersion });
+    if (it == mFactories.end()) {
+        SPDLOG_ERROR("NsoRes: no factory for type 0x{:X} v{} ({})", init->Type, init->ResourceVersion, filePath);
+        return nullptr;
+    }
+    return it->second->ReadResource(file, init);
+}
+
+ResourceManager::ResourceManager() {
+}
+ResourceManager::~ResourceManager() {
+}
+void ResourceManager::Init(const std::vector<std::string>& archivePaths, const std::unordered_set<uint32_t>& validHashes,
+                           int32_t) {
+    mResourceLoader = std::make_shared<ResourceLoader>();
+    mArchiveManager = std::make_shared<ArchiveManager>();
+    mArchiveManager->Init(archivePaths, validHashes);
+}
+bool ResourceManager::IsLoaded() {
+    return mArchiveManager != nullptr && mArchiveManager->IsLoaded();
+}
+std::shared_ptr<File> ResourceManager::LoadFileProcess(const std::string& filePath) {
+    return mArchiveManager->LoadFile(filePath);
+}
+std::shared_ptr<File> ResourceManager::LoadFileProcess(const ResourceIdentifier& id) {
+    return id.Parent ? id.Parent->LoadFile(id.Path) : mArchiveManager->LoadFile(id.Path);
+}
+std::shared_ptr<IResource> ResourceManager::LoadResourceProcess(const ResourceIdentifier& id, bool loadExact,
+                                                                std::shared_ptr<ResourceInitData> init) {
+    if (OtrSignatureCheck(id.Path.c_str())) {
+        return LoadResourceProcess({ id.Path.substr(7), id.Owner, id.Parent }, loadExact, init);
+    }
+    if (!loadExact && mAltAssetsEnabled && !id.Path.starts_with(IResource::gAltAssetPrefix)) {
+        if (auto alt = LoadResourceProcess({ IResource::gAltAssetPrefix + id.Path, id.Owner, id.Parent }, true, init)) {
+            return alt;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(mMutex);
+        auto it = mResourceCache.find(id);
+        if (it != mResourceCache.end() && std::holds_alternative<std::shared_ptr<IResource>>(it->second)) {
+            auto cached = std::get<std::shared_ptr<IResource>>(it->second);
+            if (cached != nullptr && !cached->IsDirty()) {
+                return cached;
+            }
+        }
+    }
+    auto resource = mResourceLoader->LoadResource(id.Path, LoadFileProcess(id), init);   // no lock: factories load children
+    if (resource != nullptr) {
+        std::lock_guard<std::mutex> lock(mMutex);
+        mResourceCache.insert_or_assign(id, resource);
+    }
+    return resource;
+}
+std::shared_ptr<IResource> ResourceManager::LoadResourceProcess(const std::string& filePath, bool loadExact,
+                                                                std::shared_ptr<ResourceInitData> init) {
+    return LoadResourceProcess({ filePath, mDefaultCacheOwner, mDefaultCacheArchive }, loadExact, init);
+}
+std::shared_ptr<IResource> ResourceManager::LoadResource(const ResourceIdentifier& id, bool loadExact,
+                                                         std::shared_ptr<ResourceInitData> init) {
+    return LoadResourceProcess(id, loadExact, init);
+}
+std::shared_ptr<IResource> ResourceManager::LoadResource(const std::string& filePath, bool loadExact,
+                                                         std::shared_ptr<ResourceInitData> init) {
+    return LoadResourceProcess({ filePath, mDefaultCacheOwner, mDefaultCacheArchive }, loadExact, init);
+}
+std::shared_ptr<IResource> ResourceManager::LoadResource(uint64_t crc, bool loadExact,
+                                                         std::shared_ptr<ResourceInitData> init) {
+    const char* path = mArchiveManager->HashToCString(crc);
+    return path ? LoadResource(std::string(path), loadExact, init) : nullptr;
+}
+std::shared_ptr<ArchiveManager> ResourceManager::GetArchiveManager() {
+    return mArchiveManager;
+}
+std::shared_ptr<ResourceLoader> ResourceManager::GetResourceLoader() {
+    return mResourceLoader;
+}
+size_t ResourceManager::UnloadResource(const ResourceIdentifier& id) {
+    NsoRes::Unload(id.Path.c_str());
+    std::lock_guard<std::mutex> lock(mMutex);
+    return mResourceCache.erase(id);
+}
+size_t ResourceManager::UnloadResource(const std::string& filePath) {
+    return UnloadResource({ filePath, mDefaultCacheOwner, mDefaultCacheArchive });
+}
+bool ResourceManager::OtrSignatureCheck(const char* fileName) {
+    return strncmp(fileName, "__OTR__", 7) == 0;
+}
+void ResourceManager::SetAltAssetsEnabled(bool isEnabled) {
+    NsoRes::SetAltAssets(isEnabled);
+    mAltAssetsEnabled = isEnabled;
+}
+size_t ResourceManager::GetResourceSize(const char* name) {
+    auto r = LoadResource(std::string(name));
+    return r ? r->GetPointerSize() : 0;
+}
+size_t ResourceManager::GetResourceSize(uint64_t crc) {
+    auto r = LoadResource(crc);
+    return r ? r->GetPointerSize() : 0;
+}
+bool ResourceManager::GetResourceIsCustom(const char* name) {
+    auto r = LoadResource(std::string(name));
+    return r && r->GetInitData()->IsCustom;
+}
+bool ResourceManager::GetResourceIsCustom(uint64_t crc) {
+    auto r = LoadResource(crc);
+    return r && r->GetInitData()->IsCustom;
+}
+void* ResourceManager::GetResourceRawPointer(const char* name) {
+    auto r = LoadResource(std::string(name));
+    return r ? r->GetRawPointer() : nullptr;
+}
+void* ResourceManager::GetResourceRawPointer(uint64_t crc) {
+    auto r = LoadResource(crc);
+    return r ? r->GetRawPointer() : nullptr;
+}
+std::shared_ptr<std::vector<std::shared_ptr<IResource>>> ResourceManager::LoadResources(const std::string& searchMask) {
+    auto out = std::make_shared<std::vector<std::shared_ptr<IResource>>>();
+    for (const auto& path : *mArchiveManager->ListFiles(searchMask)) {
+        out->push_back(LoadResource(path));
+    }
+    return out;
+}
+void ResourceManager::DirtyResources(const std::string& searchMask) {
+    for (const auto& path : *mArchiveManager->ListFiles(searchMask)) {
+        UnloadResource(path);   // the next load reads it again
+    }
+}
+void ResourceManager::UnloadResources(const std::string& searchMask) {
+    DirtyResources(searchMask);
+}
+bool ResourceManager::WriteResource(const ResourceIdentifier& id, const std::vector<uint8_t>& data, bool unloadFile) {
+    auto archive = id.Parent ? id.Parent : mArchiveManager->GetArchiveFromFile(id.Path);
+    if (!archive || !mArchiveManager->WriteFile(archive, id.Path, data)) {
+        return false;
+    }
+    if (unloadFile) {
+        UnloadResource(id);
+    }
+    return true;
+}
+} // namespace Ship
 #endif
+

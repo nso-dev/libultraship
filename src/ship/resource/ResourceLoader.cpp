@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: NsoRes (src/fast/nsores.cpp) is the ResourceLoader of the RLGL build */
 #include "ship/resource/ResourceLoader.h"
 #include "ship/resource/ResourceFactory.h"
 #include "ship/resource/ResourceManager.h"
@@ -304,3 +305,4 @@ ResourceLoader::ReadResourceInitDataXml(const std::string& filePath, std::shared
     return resourceInitData;
 }
 } // namespace Ship
+#endif   /* !NSO_RLGL */

@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: NsoRes (src/fast/nsores.cpp) is the ResourceManager of the RLGL build */
 #include "ship/resource/ResourceManager.h"
 #include <spdlog/spdlog.h>
 #include "ship/resource/File.h"
@@ -592,3 +593,4 @@ void* ResourceManager::GetResourceRawPointer(uint64_t crc) {
 }
 
 } // namespace Ship
+#endif   /* !NSO_RLGL */
