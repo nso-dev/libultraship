@@ -18,22 +18,24 @@ list(APPEND ADDITIONAL_LIB_INCLUDES ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/back
 add_library(ImGui STATIC)
 set_property(TARGET ImGui PROPERTY CXX_STANDARD 20)
 
-target_sources(ImGui
-    PRIVATE
-    ${imgui_SOURCE_DIR}/imgui_draw.cpp
-    ${imgui_SOURCE_DIR}/imgui_tables.cpp
-    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-    ${imgui_SOURCE_DIR}/imgui.cpp
-)
-
-# NSO_RLGL: nothing draws the demo windows, and the OpenGL3/SDL2 backends are not used (Fast3dGui stubs them)
+# NSO_RLGL: the module no longer links ImGui, so the four library files, the demo and the backends stay out of the archive.
+# The empty stub keeps the ImGui target (and its public include path) when there are no other sources.
 if(NOT CMAKE_CXX_FLAGS MATCHES "NSO_RLGL")
+    target_sources(ImGui
+        PRIVATE
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+        ${imgui_SOURCE_DIR}/imgui.cpp
+    )
     target_sources(ImGui PRIVATE ${imgui_SOURCE_DIR}/imgui_demo.cpp)
     target_sources(ImGui
         PRIVATE
         ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp
     )
+else()
+    target_sources(ImGui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependencies/imgui-empty-rlgl.cpp)
 endif()
 
 target_include_directories(ImGui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends PRIVATE ${SDL2_INCLUDE_DIRS})
