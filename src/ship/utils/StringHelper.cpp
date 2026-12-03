@@ -24,6 +24,9 @@ std::vector<std::string> StringHelper::Split(std::string s, const std::string& d
     return res;
 }
 
+#if defined(NSO_RLGL)   /* NSO: only caller is OtrArchive, which is not linked into the RLGL module */
+std::vector<std::string_view> StringHelper::Split(std::string_view s, const std::string& delimiter) { return {}; }
+#else
 std::vector<std::string_view> StringHelper::Split(std::string_view s, const std::string& delimiter) {
     size_t pos_start = 0, pos_end, delim_len = delimiter.length();
     std::string_view token;
@@ -39,6 +42,7 @@ std::vector<std::string_view> StringHelper::Split(std::string_view s, const std:
     return res;
 }
 
+#endif
 #if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (exported only) */
 std::string StringHelper::Strip(std::string s, const std::string& delimiter) { return s; }
 #else

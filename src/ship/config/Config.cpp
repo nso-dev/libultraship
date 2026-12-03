@@ -124,10 +124,14 @@ void Config::SetUInt(const std::string& key, uint32_t value) {
     mFlattenedJson[FormatNestedKey(key)] = value;
 }
 
+#if defined(NSO_RLGL)   /* NSO: only callers were ConsoleVariable::ClearVariable, already stubbed under NSO_RLGL */
+void Config::Erase(const std::string& key) {}
+#else
 void Config::Erase(const std::string& key) {
     mFlattenedJson.erase(FormatNestedKey(key));
 }
 
+#endif
 #if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (the only EraseBlock caller, ConsoleVariable::ClearBlock, is stubbed) */
 void Config::SetBlock(const std::string& key, nlohmann::json block) {}
 #else
@@ -193,6 +197,9 @@ void Config::EraseBlock(const std::string& key) {
 }
 #endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (CVarCopy is already stubbed and used CopyVariable) */
+void Config::Copy(const std::string& fromKey, const std::string& toKey) {}
+#else
 void Config::Copy(const std::string& fromKey, const std::string& toKey) {
     auto nestedFromKey = FormatNestedKey(fromKey);
     auto nestedToKey = FormatNestedKey(toKey);
@@ -201,6 +208,7 @@ void Config::Copy(const std::string& fromKey, const std::string& toKey) {
     }
 }
 
+#endif
 void Config::Reload() {
     if (mPath == "None" || !fs::exists(mPath) || !fs::is_regular_file(mPath)) {
         mIsNewInstance = true;
