@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <imgui.h>
 #include <imgui_internal.h>
 #include "ship/window/gui/GuiElement.h"
@@ -123,7 +124,11 @@ class GuiWindow : public GuiElement {
   private:
     std::string mName;
     std::string mVisibilityConsoleVariable;
+#if defined(NSO_RLGL)   /* NSO: ImVector would pull in ImGui::MemFree */
+    std::vector<ImRect> mGroupPanelLabelStack;
+#else
     ImVector<ImRect> mGroupPanelLabelStack;
+#endif
     ImVec2 mOriginalSize;
     uint32_t mWindowFlags;
 };

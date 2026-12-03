@@ -298,6 +298,9 @@ void Fast3dGui::ImGuiRenderDrawData(ImDrawData* data) {
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Fast3dGui::DrawFloatingWindows() {}
+#else
 void Fast3dGui::DrawFloatingWindows() {
     if (!(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)) {
         return;
@@ -327,7 +330,11 @@ void Fast3dGui::DrawFloatingWindows() {
         ImGui::RenderPlatformWindowsDefault();
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Fast3dGui::CalculateGameViewport() {}
+#else
 void Fast3dGui::CalculateGameViewport() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
@@ -423,7 +430,11 @@ void Fast3dGui::CalculateGameViewport() {
 
     ImGui::End();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Fast3dGui::DrawGame() {}
+#else
 void Fast3dGui::DrawGame() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
@@ -487,7 +498,11 @@ void Fast3dGui::DrawGame() {
 
     ImGui::End();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Fast3dGui::ApplyResolutionChanges() {}
+#else
 void Fast3dGui::ApplyResolutionChanges() {
     ImVec2 size = ImGui::GetContentRegionAvail();
 
@@ -547,6 +562,7 @@ void Fast3dGui::ApplyResolutionChanges() {
     interpreter->mCurDimensions.height = newHeight;
     // centring the image is done in Fast3dGui::DrawGame().
 }
+#endif
 
 int16_t Fast3dGui::GetIntegerScaleFactor() {
     const auto interpreter = mInterpreter.lock().get();

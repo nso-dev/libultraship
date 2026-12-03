@@ -77,6 +77,9 @@ bool ControlDeck::GamepadGameInputBlocked() {
                Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0);
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+bool ControlDeck::KeyboardGameInputBlocked() { return AllGameInputBlocked(); }
+#else
 bool ControlDeck::KeyboardGameInputBlocked() {
     // block keyboard input when typing in imgui
     ImGuiWindow* activeIDWindow = ImGui::GetCurrentContext()->ActiveIdWindow;
@@ -85,7 +88,11 @@ bool ControlDeck::KeyboardGameInputBlocked() {
             activeIDWindow->ID != Context::GetRawInstance()->GetWindow()->GetGui()->GetMainGameWindowID()) ||
            ImGui::GetTopMostPopupModal() != NULL; // ImGui::GetIO().WantCaptureKeyboard, but ActiveId check altered
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+bool ControlDeck::MouseGameInputBlocked() { return true; }
+#else
 bool ControlDeck::MouseGameInputBlocked() {
     // block mouse input when user interacting with gui
     ImGuiWindow* window = ImGui::GetCurrentContext()->HoveredWindow;
@@ -95,6 +102,7 @@ bool ControlDeck::MouseGameInputBlocked() {
     return AllGameInputBlocked() ||
            (window->ID != Context::GetRawInstance()->GetWindow()->GetGui()->GetMainGameWindowID());
 }
+#endif
 
 std::shared_ptr<Controller> ControlDeck::GetControllerByPort(uint8_t port) {
     return mPorts[port]->GetConnectedController();

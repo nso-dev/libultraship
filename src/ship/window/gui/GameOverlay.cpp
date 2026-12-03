@@ -18,6 +18,9 @@ GameOverlay::~GameOverlay() {
     SPDLOG_TRACE("destruct game overlay");
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GameOverlay::LoadFont(const std::string& name, float fontSize, const ResourceIdentifier& identifier) {}
+#else
 void GameOverlay::LoadFont(const std::string& name, float fontSize, const ResourceIdentifier& identifier) {
     ImGuiIO& io = ImGui::GetIO();
     auto initData = std::make_shared<ResourceInitData>();
@@ -36,7 +39,11 @@ void GameOverlay::LoadFont(const std::string& name, float fontSize, const Resour
     fontConf.FontDataOwnedByAtlas = false;
     mFonts[name] = io.Fonts->AddFontFromMemoryTTF(font->Data, font->DataSize, fontSize, &fontConf);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GameOverlay::LoadFont(const std::string& name, float fontSize, const std::string& path) {}
+#else
 void GameOverlay::LoadFont(const std::string& name, float fontSize, const std::string& path) {
     ImGuiIO& io = ImGui::GetIO();
     auto initData = std::make_shared<ResourceInitData>();
@@ -55,7 +62,11 @@ void GameOverlay::LoadFont(const std::string& name, float fontSize, const std::s
     fontConf.FontDataOwnedByAtlas = false;
     mFonts[name] = io.Fonts->AddFontFromMemoryTTF(font->Data, font->DataSize, fontSize, &fontConf);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GameOverlay::TextDraw(float x, float y, bool shadow, ImVec4 color, const char* fmt, ...) {}
+#else
 void GameOverlay::TextDraw(float x, float y, bool shadow, ImVec4 color, const char* fmt, ...) {
     char buf[1024];
     va_list args;
@@ -77,6 +88,7 @@ void GameOverlay::TextDraw(float x, float y, bool shadow, ImVec4 color, const ch
     ImGui::PopFont();
     ImGui::PopStyleColor();
 }
+#endif
 
 void GameOverlay::TextDrawNotification(float duration, bool shadow, const char* fmt, ...) {
     char buf[1024];
@@ -115,20 +127,31 @@ void GameOverlay::CleanupNotifications() {
     mNeedsCleanup = false;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+float GameOverlay::GetScreenWidth() { return 0; }
+#else
 float GameOverlay::GetScreenWidth() {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     return viewport->Size.x;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+float GameOverlay::GetScreenHeight() { return 0; }
+#else
 float GameOverlay::GetScreenHeight() {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     return viewport->Size.y;
 }
+#endif
 
 float GameOverlay::GetStringWidth(const char* text) {
     return CalculateTextSize(text).x;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+ImVec2 GameOverlay::CalculateTextSize(const char* text, const char* textEnd, bool shortenText, float wrapWidth) { return ImVec2(0, 0); }
+#else
 ImVec2 GameOverlay::CalculateTextSize(const char* text, const char* textEnd, bool shortenText, float wrapWidth) {
     ImGuiContext& g = *GImGui;
 
@@ -155,6 +178,7 @@ ImVec2 GameOverlay::CalculateTextSize(const char* text, const char* textEnd, boo
 
     return textSize;
 }
+#endif
 
 void GameOverlay::Init() {
     Context::GetRawInstance()->GetResourceManager()->GetResourceLoader()->RegisterResourceFactory(
@@ -173,6 +197,9 @@ void GameOverlay::SetCurrentFont(const std::string& name) {
     Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GameOverlay::DrawSettings() {}
+#else
 void GameOverlay::DrawSettings() {
     ImGui::Text("Overlays Text Font");
     if (ImGui::BeginCombo("##TextFont", mCurrentFont.c_str())) {
@@ -184,7 +211,11 @@ void GameOverlay::DrawSettings() {
         ImGui::EndCombo();
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GameOverlay::Draw() {}
+#else
 void GameOverlay::Draw() {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
@@ -254,7 +285,11 @@ void GameOverlay::Draw() {
 
     ImGui::End();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+ImGuiID GameOverlay::GetID() { return 0; }
+#else
 ImGuiID GameOverlay::GetID() {
     static ImGuiID windowID = 0;
     if (windowID != 0) {
@@ -267,4 +302,5 @@ ImGuiID GameOverlay::GetID() {
     windowID = window->ID;
     return windowID;
 }
+#endif
 } // namespace Ship

@@ -62,6 +62,9 @@ Gui::~Gui() {
     SPDLOG_TRACE("destruct gui");
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::Init() {}
+#else
 void Gui::Init() {
     ImGuiContext* ctx = ImGui::CreateContext();
     ImGui::SetCurrentContext(ctx);
@@ -119,15 +122,20 @@ void Gui::Init() {
     ImGuiWMInit();
     ImGuiBackendInit();
 }
+#endif
 
 void Gui::ImGuiWMInit() {
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::ShutDownImGui(Ship::Window* window) {}
+#else
 void Gui::ShutDownImGui(Ship::Window* window) {
     ImGuiWMShutdown();
     ImGuiBackendShutdown();
     ImGui::DestroyContext();
 }
+#endif
 
 void Gui::ImGuiWMShutdown() {
 }
@@ -142,21 +150,36 @@ bool Gui::SupportsViewports() {
     return false;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+bool Gui::GamepadNavigationEnabled() { return false; }
+#else
 bool Gui::GamepadNavigationEnabled() {
     return mImGuiIo->ConfigFlags & ImGuiConfigFlags_NavEnableGamepad;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::BlockGamepadNavigation() {}
+#else
 void Gui::BlockGamepadNavigation() {
     mImGuiIo->ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::UnblockGamepadNavigation() {}
+#else
 void Gui::UnblockGamepadNavigation() {
     if (Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0) &&
         GetMenuOrMenubarVisible()) {
         mImGuiIo->ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+ImGuiID Gui::GetMainGameWindowID() { return 0; }
+#else
 ImGuiID Gui::GetMainGameWindowID() {
     static ImGuiID windowID = 0;
     if (windowID != 0) {
@@ -169,6 +192,7 @@ ImGuiID Gui::GetMainGameWindowID() {
     windowID = window->ID;
     return windowID;
 }
+#endif
 
 void Gui::ImGuiBackendNewFrame() {
 }
@@ -179,6 +203,9 @@ void Gui::ImGuiWMNewFrame() {
 void Gui::RefreshImGuiGamepads() {
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::UpdateGamepadNavigation() {}
+#else
 void Gui::UpdateGamepadNavigation() {
     const bool navWanted = Context::GetRawInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0) &&
                            (GetMenuOrMenubarVisible() ||
@@ -189,7 +216,11 @@ void Gui::UpdateGamepadNavigation() {
         mImGuiIo->ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::DrawMenu() {}
+#else
 void Gui::DrawMenu() {
     // Per frame: popups (boot prompts, the file browser) have no open/close event to hook.
     UpdateGamepadNavigation();
@@ -277,7 +308,11 @@ void Gui::DrawMenu() {
 
     ImGui::End();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::HandleMouseCapture() {}
+#else
 void Gui::HandleMouseCapture() {
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoMouseInputs;
     for (auto windowIter : ImGui::GetCurrentContext()->WindowsById.Data) {
@@ -291,20 +326,29 @@ void Gui::HandleMouseCapture() {
         }
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::StartFrame() {}
+#else
 void Gui::StartFrame() {
     HandleMouseCapture();
     ImGuiBackendNewFrame();
     ImGuiWMNewFrame();
     ImGui::NewFrame();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void Gui::EndFrame() {}
+#else
 void Gui::EndFrame() {
     // Draw the ImGui "viewports" which are the floating windows.
     ImGui::Render();
     ImGuiRenderDrawData(ImGui::GetDrawData());
     ImGui::EndFrame();
 }
+#endif
 
 void Gui::CalculateGameViewport() {
 }
@@ -407,10 +451,17 @@ bool Gui::GetMenuOrMenubarVisible() {
     return (GetMenuBar() && GetMenuBar()->IsVisible()) || (GetMenu() && GetMenu()->IsVisible());
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+bool Gui::IsMouseOverAnyGuiItem() { return false; }
+#else
 bool Gui::IsMouseOverAnyGuiItem() {
     return ImGui::IsAnyItemHovered();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+bool Gui::IsMouseOverActivePopup() { return false; }
+#else
 bool Gui::IsMouseOverActivePopup() {
     ImGuiContext* ctx = ImGui::GetCurrentContext();
     if (ctx->OpenPopupStack.Size == 0 || ctx->HoveredWindow == NULL) {
@@ -422,6 +473,7 @@ bool Gui::IsMouseOverActivePopup() {
     }
     return (ctx->HoveredWindow->ID == data.Window->ID);
 }
+#endif
 
 std::shared_ptr<GuiWindow> Gui::GetMenu() {
     return mMenu;

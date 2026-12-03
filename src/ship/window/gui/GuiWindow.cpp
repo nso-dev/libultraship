@@ -62,6 +62,9 @@ void GuiWindow::SyncVisibilityConsoleVariable() {
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GuiWindow::Draw() {}
+#else
 void GuiWindow::Draw() {
     if (!IsVisible()) {
         return;
@@ -78,11 +81,15 @@ void GuiWindow::Draw() {
     // Sync up the IsVisible flag if it was changed by ImGui
     SyncVisibilityConsoleVariable();
 }
+#endif
 
 std::string GuiWindow::GetName() {
     return mName;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GuiWindow::BeginGroupPanel(const char* name, const ImVec2& size) {}
+#else
 void GuiWindow::BeginGroupPanel(const char* name, const ImVec2& size) {
     ImGui::BeginGroup();
 
@@ -131,7 +138,11 @@ void GuiWindow::BeginGroupPanel(const char* name, const ImVec2& size) {
     ImGui::PushItemWidth(ImMax(0.0f, itemWidth - frameHeight));
     mGroupPanelLabelStack.push_back(ImRect(labelMin, labelMax));
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
+void GuiWindow::EndGroupPanel(float minHeight) {}
+#else
 void GuiWindow::EndGroupPanel(float minHeight) {
     ImGui::PopItemWidth();
 
@@ -204,4 +215,5 @@ void GuiWindow::EndGroupPanel(float minHeight) {
 
     ImGui::EndGroup();
 }
+#endif
 } // namespace Ship
