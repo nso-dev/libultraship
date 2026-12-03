@@ -485,6 +485,7 @@ void GfxRenderingAPIRlgl::DrawTriangles(float buf_vbo[], size_t buf_vbo_len, siz
     ShaderProgram* prg = mCurrentShaderProgram;
     if (prg == nullptr || buf_vbo_num_tris == 0) return;
     ApplyDepthState();
+    rlEnableVertexArray(mVao);   /* core profile: an attribute pointer needs our VAO bound */
 
     const int v = mCurrentZmodeDecal ? 1 : 0;
     BindProgram(prg, v);
@@ -561,10 +562,11 @@ extern "C" bool NsoLusNoiseFrame(uint32_t* frame) __attribute__((weak));
 void GfxRenderingAPIRlgl::StartFrame() {
     rlDrawRenderBatchActive();
     mHostFbo = rlGetActiveFramebuffer();
-    rlEnableVertexArray(mVao);
+    // rlEnableVertexArray(mVao);   (moved below: rlSetBlendMode flushes rlgl's batch, which leaves VAO 0 bound)
     rlDisableBackfaceCulling();
     rlSetBlendMode(RL_BLEND_ADDITIVE);   /* make rlgl issue the alpha blend function again */
     rlSetBlendMode(RL_BLEND_ALPHA);
+    rlEnableVertexArray(mVao);
     mActiveSlot = -1;
     for (auto& t : mBoundTex) t = ~0u;
     mLastBlendEnabled = -1;
