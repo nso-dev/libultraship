@@ -77,6 +77,9 @@ uint16_t ResourceGetTexWidthByName(const char* name) {
     return -1;
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+uint16_t ResourceGetTexWidthByCrc(uint64_t crc) { return -1; }
+#else
 uint16_t ResourceGetTexWidthByCrc(uint64_t crc) {
     const auto res = std::static_pointer_cast<Fast::Texture>(ResourceLoad(crc));
 
@@ -87,6 +90,7 @@ uint16_t ResourceGetTexWidthByCrc(uint64_t crc) {
     SPDLOG_ERROR("Given texture path is a non-existent resource");
     return -1;
 }
+#endif
 
 uint16_t ResourceGetTexHeightByName(const char* name) {
     const auto res = std::static_pointer_cast<Fast::Texture>(ResourceLoad(name));
@@ -99,6 +103,9 @@ uint16_t ResourceGetTexHeightByName(const char* name) {
     return -1;
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+uint16_t ResourceGetTexHeightByCrc(uint64_t crc) { return -1; }
+#else
 uint16_t ResourceGetTexHeightByCrc(uint64_t crc) {
     const auto res = std::static_pointer_cast<Fast::Texture>(ResourceLoad(crc));
 
@@ -109,6 +116,7 @@ uint16_t ResourceGetTexHeightByCrc(uint64_t crc) {
     SPDLOG_ERROR("Given texture path is a non-existent resource");
     return -1;
 }
+#endif
 
 size_t ResourceGetTexSizeByName(const char* name) {
     const auto res = std::static_pointer_cast<Fast::Texture>(ResourceLoad(name));
@@ -121,6 +129,9 @@ size_t ResourceGetTexSizeByName(const char* name) {
     return -1;
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+size_t ResourceGetTexSizeByCrc(uint64_t crc) { return -1; }
+#else
 size_t ResourceGetTexSizeByCrc(uint64_t crc) {
     const auto res = std::static_pointer_cast<Fast::Texture>(ResourceLoad(crc));
 
@@ -131,12 +142,17 @@ size_t ResourceGetTexSizeByCrc(uint64_t crc) {
     SPDLOG_ERROR("Given texture path is a non-existent resource");
     return -1;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+void ResourceGetGameVersions(uint32_t* versions, size_t versionsSize, size_t* versionsCount) { *versionsCount = 0; }
+#else
 void ResourceGetGameVersions(uint32_t* versions, size_t versionsSize, size_t* versionsCount) {
     auto list = Ship::Context::GetRawInstance()->GetResourceManager()->GetArchiveManager()->GetGameVersions();
     memcpy(versions, list.data(), std::min(versionsSize, list.size() * sizeof(uint32_t)));
     *versionsCount = list.size();
 }
+#endif
 
 void ResourceLoadDirectoryAsync(const char* name) {
 #if defined(NSO_RLGL)
@@ -146,18 +162,26 @@ void ResourceLoadDirectoryAsync(const char* name) {
 #endif
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+uint32_t ResourceHasGameVersion(uint32_t hash) { return 0; }
+#else
 uint32_t ResourceHasGameVersion(uint32_t hash) {
     auto list = Ship::Context::GetRawInstance()->GetResourceManager()->GetArchiveManager()->GetGameVersions();
     return std::find(list.begin(), list.end(), hash) != list.end();
 }
+#endif
 
 void ResourceLoadDirectory(const char* name) {
     Ship::Context::GetRawInstance()->GetResourceManager()->LoadResources(name);
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+void ResourceDirtyDirectory(const char* name) {}
+#else
 void ResourceDirtyDirectory(const char* name) {
     Ship::Context::GetRawInstance()->GetResourceManager()->DirtyResources(name);
 }
+#endif
 
 void ResourceDirtyByName(const char* name) {
     auto resource = ResourceLoad(name);
@@ -183,11 +207,19 @@ void ResourceUnloadByCrc(uint64_t crc) {
     ResourceUnloadByName(ResourceGetNameByCrc(crc));
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+void ResourceUnloadDirectory(const char* name) {}
+#else
 void ResourceUnloadDirectory(const char* name) {
     Ship::Context::GetRawInstance()->GetResourceManager()->UnloadResources(name);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+uint32_t IsResourceManagerLoaded() { return 1; }
+#else
 uint32_t IsResourceManagerLoaded() {
     return Ship::Context::GetRawInstance()->GetResourceManager()->IsLoaded();
 }
+#endif
 }

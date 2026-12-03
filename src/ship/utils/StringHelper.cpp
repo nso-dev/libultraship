@@ -39,6 +39,9 @@ std::vector<std::string_view> StringHelper::Split(std::string_view s, const std:
     return res;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (exported only) */
+std::string StringHelper::Strip(std::string s, const std::string& delimiter) { return s; }
+#else
 std::string StringHelper::Strip(std::string s, const std::string& delimiter) {
     size_t pos = 0;
     std::string token;
@@ -50,7 +53,11 @@ std::string StringHelper::Strip(std::string s, const std::string& delimiter) {
 
     return s;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (exported only) */
+std::string StringHelper::Replace(std::string str, const std::string& from, const std::string& to) { return str; }
+#else
 std::string StringHelper::Replace(std::string str, const std::string& from, const std::string& to) {
     if (from.empty()) {
         return str;
@@ -64,7 +71,11 @@ std::string StringHelper::Replace(std::string str, const std::string& from, cons
 
     return str;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (exported only) */
+void StringHelper::ReplaceOriginal(std::string& str, const std::string& from, const std::string& to) {}
+#else
 void StringHelper::ReplaceOriginal(std::string& str, const std::string& from, const std::string& to) {
     if (from.empty()) {
         return;
@@ -76,6 +87,7 @@ void StringHelper::ReplaceOriginal(std::string& str, const std::string& from, co
         start_pos = str.find(from, start_pos + to.length());
     }
 }
+#endif
 
 bool StringHelper::StartsWith(const std::string& s, const std::string& input) {
 #if __cplusplus >= 202002L
@@ -109,11 +121,15 @@ std::string StringHelper::Sprintf(const char* format, ...) {
     return output;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (exported only) */
+std::string StringHelper::Implode(std::vector<std::string>& elements, const char* const separator) { return std::string(); }
+#else
 std::string StringHelper::Implode(std::vector<std::string>& elements, const char* const separator) {
     return std::accumulate(
         std::begin(elements), std::end(elements), std::string(),
         [separator](const std::string& ss, const std::string& s) { return ss.empty() ? s : ss + separator + s; });
 }
+#endif
 
 int64_t StringHelper::StrToL(const std::string& str, int32_t base) {
     return std::strtoull(str.c_str(), nullptr, base);

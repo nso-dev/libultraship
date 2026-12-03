@@ -49,6 +49,9 @@ int32_t AudioPlayerGetDesiredBuffered() {
     return audio->GetDesiredBuffered();
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports; AudioPlayer* calls are untouched */
+AudioChannelsSetting GetAudioChannels() { return audioStereo; }
+#else
 AudioChannelsSetting GetAudioChannels() {
     auto audio = Ship::Context::GetRawInstance()->GetAudio()->GetAudioPlayer();
 
@@ -58,7 +61,11 @@ AudioChannelsSetting GetAudioChannels() {
 
     return audio->GetAudioChannels();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports; AudioPlayer* calls are untouched */
+int32_t GetNumAudioChannels() { return 2; }
+#else
 int32_t GetNumAudioChannels() {
     auto audio = Ship::Context::GetRawInstance()->GetAudio()->GetAudioPlayer();
 
@@ -68,6 +75,7 @@ int32_t GetNumAudioChannels() {
 
     return audio->GetNumOutputChannels();
 }
+#endif
 
 void AudioPlayerPlayFrame(const uint8_t* buf, size_t len) {
 #if defined(__linux__)

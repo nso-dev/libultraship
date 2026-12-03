@@ -128,6 +128,9 @@ void Config::Erase(const std::string& key) {
     mFlattenedJson.erase(FormatNestedKey(key));
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (the only EraseBlock caller, ConsoleVariable::ClearBlock, is stubbed) */
+void Config::SetBlock(const std::string& key, nlohmann::json block) {}
+#else
 void Config::SetBlock(const std::string& key, nlohmann::json block) {
     nlohmann::json gjson = mFlattenedJson.unflatten();
     if (key.find(".") != std::string::npos) {
@@ -156,7 +159,11 @@ void Config::SetBlock(const std::string& key, nlohmann::json block) {
     mFlattenedJson = gjson.flatten();
     Save();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (the only EraseBlock caller, ConsoleVariable::ClearBlock, is stubbed) */
+void Config::EraseBlock(const std::string& key) {}
+#else
 void Config::EraseBlock(const std::string& key) {
     nlohmann::json gjson = mFlattenedJson.unflatten();
     if (key.find(".") != std::string::npos) {
@@ -184,6 +191,7 @@ void Config::EraseBlock(const std::string& key) {
     mFlattenedJson = gjson.flatten();
     Save();
 }
+#endif
 
 void Config::Copy(const std::string& fromKey, const std::string& toKey) {
     auto nestedFromKey = FormatNestedKey(fromKey);
@@ -232,11 +240,18 @@ nlohmann::json Config::GetNestedJson() {
     return mNestedJson;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (the only EraseBlock caller, ConsoleVariable::ClearBlock, is stubbed) */
+bool Config::RegisterVersionUpdater(std::shared_ptr<ConfigVersionUpdater> versionUpdater) { return false; }
+#else
 bool Config::RegisterVersionUpdater(std::shared_ptr<ConfigVersionUpdater> versionUpdater) {
     auto [_, emplaced] = mVersionUpdaters.emplace(versionUpdater->GetVersion(), versionUpdater);
     return emplaced;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in SK or LUS (the only EraseBlock caller, ConsoleVariable::ClearBlock, is stubbed) */
+void Config::RunVersionUpdates() {}
+#else
 void Config::RunVersionUpdates() {
     for (auto [_, versionUpdater] : mVersionUpdaters) {
         uint32_t version = GetUInt("ConfigVersion", 0);
@@ -247,6 +262,7 @@ void Config::RunVersionUpdates() {
     }
     Save();
 }
+#endif
 
 ConfigVersionUpdater::ConfigVersionUpdater(uint32_t toVersion) : mVersion(toVersion) {
 }

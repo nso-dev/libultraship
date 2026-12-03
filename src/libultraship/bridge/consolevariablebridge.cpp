@@ -22,9 +22,13 @@ Color_RGBA8 CVarGetColor(const char* name, Color_RGBA8 defaultValue) {
     return Ship::Context::GetRawInstance()->GetConsoleVariables()->GetColor(name, defaultValue);
 }
 
+#if defined(NSO_RLGL)   /* NSO: bridge calls nothing in SK or the game module imports */
+Color_RGB8 CVarGetColor24(const char* name, Color_RGB8 defaultValue) { return defaultValue; }
+#else
 Color_RGB8 CVarGetColor24(const char* name, Color_RGB8 defaultValue) {
     return Ship::Context::GetRawInstance()->GetConsoleVariables()->GetColor24(name, defaultValue);
 }
+#endif
 
 void CVarSetInteger(const char* name, int32_t value) {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->SetInteger(name, value);
