@@ -630,6 +630,25 @@ std::string Context::GetPathRelativeToAppDirectory(const std::string& path, cons
     return GetAppDirectoryPath(appName) + "/" + path;
 }
 
+#if defined(NSO_RLGL)   /* NSO: the host's raylib FileExists (access F_OK: files and directories, like std::filesystem::exists) */
+extern "C" bool FileExists(const char* fileName);
+std::string Context::LocateFileAcrossAppDirs(const std::string& path, const std::string& appName) {
+    std::string fpath;
+
+    // app configuration dir
+    fpath = GetPathRelativeToAppDirectory(path, appName);
+    if (FileExists(fpath.c_str())) {
+        return fpath;
+    }
+    // app install dir
+    fpath = GetPathRelativeToAppBundle(path);
+    if (FileExists(fpath.c_str())) {
+        return fpath;
+    }
+    // current dir
+    return "./" + std::string(path);
+}
+#else
 std::string Context::LocateFileAcrossAppDirs(const std::string& path, const std::string& appName) {
     std::string fpath;
 
@@ -646,5 +665,6 @@ std::string Context::LocateFileAcrossAppDirs(const std::string& path, const std:
     // current dir
     return "./" + std::string(path);
 }
+#endif
 
 } // namespace Ship

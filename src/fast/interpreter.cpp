@@ -3160,6 +3160,11 @@ void Interpreter::Gfxs2dexBgCopy(F3DuObjBg* bg) {
     if ((bool)gfx_check_image_signature((char*)data)) {
         std::shared_ptr<Fast::Texture> tex = std::static_pointer_cast<Fast::Texture>(
             NSO_RES_LOAD((char*)data));
+#if defined(NSO_RLGL)   /* NSO: a missing texture (no factory under alt assets) skips this command */
+        if (tex == nullptr) {
+            return;
+        }
+#endif
         texFlags = tex->Flags;
         rawTexMetadata.width = tex->Width;
         rawTexMetadata.height = tex->Height;
@@ -3197,6 +3202,11 @@ void Interpreter::Gfxs2dexBg1cyc(F3DuObjBg* bg) {
     if ((bool)gfx_check_image_signature((char*)data)) {
         std::shared_ptr<Fast::Texture> tex = std::static_pointer_cast<Fast::Texture>(
             NSO_RES_LOAD((char*)data));
+#if defined(NSO_RLGL)   /* NSO: a missing texture (no factory under alt assets) skips this command */
+        if (tex == nullptr) {
+            return;
+        }
+#endif
         texFlags = tex->Flags;
         rawTexMetadata.width = tex->Width;
         rawTexMetadata.height = tex->Height;
@@ -3709,6 +3719,11 @@ bool gfx_vtx_otr_filepath_handler_custom(F3DGfx** cmd0) {
     size_t vtxDataOff = cmd->words.w1 & 0xFFFF;
     F3DVtx* vtx =
         (F3DVtx*)NSO_RES_RAW((const char*)fileName);
+#if defined(NSO_RLGL)   /* NSO: a vertex resource that is not found: skip the command instead of reading from null + offset */
+    if (vtx == nullptr) {
+        return false;
+    }
+#endif
     vtx += vtxDataOff;
 
     gfx->GfxSpVertex(vtxCnt, vtxIdxOff, vtx);
@@ -3757,6 +3772,11 @@ bool gfx_dl_handler_common(F3DGfx** cmd0) {
             g_exec_stack.call(*cmd0, subGFX);
         }
     } else {
+#if defined(NSO_RLGL)   /* NSO: a branch to a display list that is not there (segment unset): skip the command, do not jump to null */
+        if (subGFX == nullptr) {
+            return false;
+        }
+#endif
         (*cmd0) = subGFX;
         g_exec_stack.branch(cmd);
         return true; // shortcut cmd increment
@@ -3780,8 +3800,17 @@ bool gfx_dl_otr_hash_handler_custom(F3DGfx** cmd0) {
     } else {
         Interpreter* gfx = mInstance.lock().get();
         assert(0 && "????");
+#if defined(NSO_RLGL)   /* NSO: SegAddr returns null when w1 is 0; skip the command, as gfx_dl_handler_common does */
+        F3DGfx* subGFX = (F3DGfx*)gfx->SegAddr((*cmd0)->words.w1);
+        if (subGFX == nullptr) {
+            return false;
+        }
+        (*cmd0) = subGFX;
+        return true;
+#else
         (*cmd0) = (F3DGfx*)gfx->SegAddr((*cmd0)->words.w1);
         return true;
+#endif
     }
     return false;
 }
@@ -3802,6 +3831,11 @@ bool gfx_dl_index_handler(F3DGfx** cmd0) {
             g_exec_stack.call((*cmd0), subGFX);
         }
     } else {
+#if defined(NSO_RLGL)   /* NSO: as gfx_dl_handler_common: no jump to a null display list */
+        if (subGFX == nullptr) {
+            return false;
+        }
+#endif
         (*cmd0) = subGFX;
         g_exec_stack.branch(cmd);
         return true; // shortcut cmd increment
@@ -5393,6 +5427,11 @@ void Interpreter::RegisterBlendedTexture(const char* name, uint8_t* mask, uint8_
                                  NSO_RES_LOAD(
                                      reinterpret_cast<char*>(replacement)))
                                  .get();
+#if defined(NSO_RLGL)   /* NSO: a missing replacement texture: do not register a null ImageData */
+        if (tex == nullptr) {
+            return;
+        }
+#endif
 
         replacement = tex->ImageData;
     }

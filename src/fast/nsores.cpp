@@ -34,6 +34,34 @@
 #include <tinyxml2.h>
 #include <spdlog/spdlog.h>
 
+/* NSO: pictures are decoded by the host's raylib (LoadImageFromMemory, exported by NSO like LoadFileData in nsozip.c). Same
+ * stb_image underneath, so PNG/BMP give the same pixels as the stbi_load_from_memory call it replaces. struct NsoImage is raylib's
+ * Image. The host raylib has no JPEG decoder, so .jpg/.jpeg stay on stbi (see LoadTexture). */
+struct NsoImage {
+    void* data;
+    int width, height, mipmaps, format;
+};
+extern "C" NsoImage LoadImageFromMemory(const char* fileType, const unsigned char* fileData, int dataSize);
+extern "C" void UnloadImage(NsoImage image);
+extern "C" void ImageFormat(NsoImage* image, int newFormat);
+
+/* A picture as a new[]'d RGBA8 buffer (w * h * 4), nullptr if it cannot be decoded. fileType is ".png" or ".bmp". */
+uint8_t* NsoDecodeRgba(const char* fileType, const void* data, size_t size, int* w, int* h) {
+    *w = *h = 0;
+    NsoImage img = LoadImageFromMemory(fileType, (const unsigned char*)data, (int)size);
+    if (img.data == nullptr) {
+        return nullptr;
+    }
+    ImageFormat(&img, 7);   // PIXELFORMAT_UNCOMPRESSED_R8G8B8A8: gray, gray+alpha and RGB get alpha 255 and equal channels, as stbi's 4 channel request does
+    const size_t bytes = (size_t)img.width * img.height * 4;
+    uint8_t* out = new uint8_t[bytes];
+    memcpy(out, img.data, bytes);
+    *w = img.width;
+    *h = img.height;
+    UnloadImage(img);
+    return out;
+}
+
 namespace Fast {
 int8_t GetEndOpcodeByUCode(UcodeHandlers ucode) {   // was in DisplayListFactory.cpp
     switch (ucode) {
@@ -490,8 +518,16 @@ std::shared_ptr<Ship::IResource> LoadTexture(const std::string& path) {
         auto img = archive->LoadFile(path + ext);
         if (img && img->Buffer) {
             int w = 0, h = 0;
+#if defined(NSO_RLGL_STBI)   /* the original; define this to bring it back */
             uint8_t* px = stbi_load_from_memory((const stbi_uc*)img->Buffer->data(), (int)img->Buffer->size(), &w, &h,
                                                 nullptr, 4);
+#else
+            const bool jpeg = ext[1] == 'j' || ext[1] == 'J';   // .jpg .JPG .jpeg .JPEG: the host raylib cannot decode these
+            uint8_t* px = jpeg ? stbi_load_from_memory((const stbi_uc*)img->Buffer->data(), (int)img->Buffer->size(), &w, &h,
+                                                       nullptr, 4)
+                               : NsoDecodeRgba(ext[1] == 'p' || ext[1] == 'P' ? ".png" : ".bmp", img->Buffer->data(),
+                                               img->Buffer->size(), &w, &h);
+#endif
             tex = std::make_shared<Fast::Texture>(initData);
             tex->ImageData = px;
             tex->Width = w;
@@ -557,14 +593,26 @@ void* RawPointer(const char* path) {
         }
     }
     Trace("raw", path);
-    return Manager()->GetResourceRawPointer(path);
+    void* p = Manager()->GetResourceRawPointer(path);
+    if (p == nullptr && gAlt) {   // alt assets on: XML display lists have no ResourceLoader factory, read them here (editor gizmo)
+        if (Binary* b = LoadBinary(Clean(path))) {
+            return b->ptr;
+        }
+        if (auto t = LoadTexture(Clean(path))) {   // a texture by pointer: the manager has no Texture factory either
+            return t->GetRawPointer();
+        }
+    }
+    return p;
 }
 
 void* BinaryPointer(const char* path) {
-    if (gAlt) {
-        return nullptr;
+    const std::string p = Clean(path);
+    if (gAlt) {   // alt assets on: an alt/ copy wins, otherwise read the normal file here (the manager has no DisplayList factory)
+        if (Binary* b = LoadBinary("alt/" + p)) {
+            return b->ptr;
+        }
     }
-    Binary* b = LoadBinary(Clean(path));
+    Binary* b = LoadBinary(p);
     return b ? b->ptr : nullptr;
 }
 
@@ -580,7 +628,13 @@ std::shared_ptr<Ship::IResource> LoadResource(const char* path) {
         }
     }
     Trace("load", path);
-    return Manager()->LoadResourceProcess(path);
+    auto res = Manager()->LoadResourceProcess(path);
+    if (res == nullptr && gAlt) {   // alt assets on skipped LoadTexture above, and the manager has no Texture factory: read it here
+        if (auto t = LoadTexture(Clean(path))) {
+            return t;
+        }
+    }
+    return res;
 }
 
 void Unload(const char* path) {

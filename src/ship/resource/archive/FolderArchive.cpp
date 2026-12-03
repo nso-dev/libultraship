@@ -8,6 +8,7 @@
 #include "spdlog/spdlog.h"
 #include "ship/utils/filesystemtools/FileHelper.h"
 #include "ship/resource/ResourceManager.h"
+#include <cstdio>
 
 namespace Ship {
 FolderArchive::FolderArchive(const std::string& archivePath) : Archive(archivePath) {
@@ -56,6 +57,40 @@ std::shared_ptr<File> Ship::FolderArchive::LoadFile(uint64_t hash) {
     return LoadFileRaw(filePath);
 }
 
+#if defined(NSO_RLGL)   /* NSO: folder files are read by the host's raylib (LoadFileData). IsPathFile is a regular file, so a
+                         * directory stays missing, and an empty file is still a zero-length buffer (LoadFileData returns null
+                         * when size is 0). */
+extern "C" unsigned char* LoadFileData(const char* fileName, int* dataSize);
+extern "C" void UnloadFileData(unsigned char* data);
+extern "C" bool IsPathFile(const char* path);
+
+std::shared_ptr<File> FolderArchive::LoadFileRaw(const std::string& filePath) {
+    const std::string path = mArchiveBasePath + filePath;
+    if (!IsPathFile(path.c_str())) {   // was FileHelper::Exists: a directory or a missing path is not a regular file
+        return nullptr;
+    }
+    int size = 0;
+    unsigned char* data = LoadFileData(path.c_str(), &size);
+    auto fileToLoad = std::make_shared<File>();
+    if (data == nullptr) {
+        /* LoadFileData returns null for both an empty file (size 0, no alloc) and an unreadable
+         * regular file (fopen fails). Probe open: an empty file opens, an unreadable one does not,
+         * so the latter still comes back as missing, as FileHelper::Exists did. */
+        FILE* probe = fopen(path.c_str(), "rb");
+        if (probe == nullptr) {
+            return nullptr;
+        }
+        fclose(probe);
+        fileToLoad->Buffer = std::make_shared<std::vector<char>>();   // empty regular file
+    } else {
+        fileToLoad->Buffer = std::make_shared<std::vector<char>>(reinterpret_cast<char*>(data),
+                                                                 reinterpret_cast<char*>(data) + size);
+        UnloadFileData(data);
+    }
+    fileToLoad->IsLoaded = true;
+    return fileToLoad;
+}
+#else
 std::shared_ptr<File> FolderArchive::LoadFileRaw(const std::string& filePath) {
     if (Ship::FileHelper::Exists(mArchiveBasePath + filePath)) {
         auto data = Ship::FileHelper::ReadAllBytes(mArchiveBasePath + filePath);
@@ -71,6 +106,7 @@ std::shared_ptr<File> FolderArchive::LoadFileRaw(const std::string& filePath) {
         return nullptr;
     }
 }
+#endif
 
 std::shared_ptr<File> FolderArchive::LoadFileRaw(uint64_t hash) {
     const std::string& filePath =

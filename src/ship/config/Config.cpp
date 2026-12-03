@@ -209,6 +209,38 @@ void Config::Copy(const std::string& fromKey, const std::string& toKey) {
 }
 
 #endif
+#if defined(NSO_RLGL)   /* NSO: the config text is read and written by the host's raylib (LoadFileText / SaveFileText); nlohmann still does the JSON */
+extern "C" bool FileExists(const char* fileName);
+extern "C" char* LoadFileText(const char* fileName);
+extern "C" void UnloadFileText(char* text);
+extern "C" bool SaveFileText(const char* fileName, const char* text);
+
+void Config::Reload() {
+    if (mPath == "None" || !FileExists(mPath.c_str())) {   // was: !fs::exists(mPath) || !fs::is_regular_file(mPath)
+        mIsNewInstance = true;
+        mFlattenedJson = nlohmann::json::object();
+        return;
+    }
+    char* text = LoadFileText(mPath.c_str());   // nullptr for an empty or unreadable file: parsed as "", which fails like an empty stream did
+
+    mNestedJson = nlohmann::json::object();
+    mFlattenedJson = nlohmann::json::object();
+    try {
+        mNestedJson = nlohmann::json::parse(std::string(text != nullptr ? text : ""));
+        mFlattenedJson = mNestedJson.flatten();
+    } catch (const nlohmann::json::exception& e) {
+        SPDLOG_ERROR("Failed to parse config file {}: {}", mPath, e.what());
+    } catch (const std::exception& e) { SPDLOG_ERROR("Unexpected error loading config file {}: {}", mPath, e.what()); }
+    if (text != nullptr) {
+        UnloadFileText(text);
+    }
+}
+
+void Config::Save() {
+    mNestedJson = mFlattenedJson.unflatten();
+    SaveFileText(mPath.c_str(), mNestedJson.dump(4).c_str());
+}
+#else
 void Config::Reload() {
     if (mPath == "None" || !fs::exists(mPath) || !fs::is_regular_file(mPath)) {
         mIsNewInstance = true;
@@ -232,6 +264,7 @@ void Config::Save() {
     mNestedJson = mFlattenedJson.unflatten();
     file << mNestedJson.dump(4);
 }
+#endif
 
 template <typename T> std::vector<T> Config::GetArray(const std::string& key) {
     if (nlohmann::json tmp = Nested(key); tmp.is_array()) {
