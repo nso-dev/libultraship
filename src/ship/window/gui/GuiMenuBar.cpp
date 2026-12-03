@@ -27,6 +27,9 @@ void GuiMenuBar::Draw() {
     SyncVisibilityConsoleVariable();
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui windows are drawn; the visibility cvar is not persisted */
+void GuiMenuBar::SyncVisibilityConsoleVariable() {}
+#else
 void GuiMenuBar::SyncVisibilityConsoleVariable() {
     if (mVisibilityConsoleVariable.empty()) {
         return;
@@ -46,6 +49,7 @@ void GuiMenuBar::SyncVisibilityConsoleVariable() {
         Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
 }
+#endif
 
 void GuiMenuBar::SetVisibility(bool visible) {
     mIsVisible = visible;

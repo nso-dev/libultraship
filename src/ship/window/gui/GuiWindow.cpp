@@ -42,6 +42,9 @@ void GuiWindow::SetVisibility(bool visible) {
     SyncVisibilityConsoleVariable();
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui windows are drawn; the visibility cvar is not persisted */
+void GuiWindow::SyncVisibilityConsoleVariable() {}
+#else
 void GuiWindow::SyncVisibilityConsoleVariable() {
     if (mVisibilityConsoleVariable.empty()) {
         return;
@@ -61,6 +64,7 @@ void GuiWindow::SyncVisibilityConsoleVariable() {
         Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
     }
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
 void GuiWindow::Draw() {}

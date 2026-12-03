@@ -171,6 +171,9 @@ void ConsoleVariable::RegisterColor24(const char* name, Color_RGB8 defaultValue)
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void ConsoleVariable::ClearVariable(const char* name) {}
+#else
 void ConsoleVariable::ClearVariable(const char* name) {
     std::shared_ptr<Config> conf = Context::GetRawInstance()->GetConfig();
     auto var = Get(name);
@@ -200,13 +203,21 @@ void ConsoleVariable::ClearVariable(const char* name) {
     mVariables.erase(name);
     conf->Erase(StringHelper::Sprintf("CVars.%s", name));
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void ConsoleVariable::ClearBlock(const char* name) {}
+#else
 void ConsoleVariable::ClearBlock(const char* name) {
     std::shared_ptr<Config> conf = Context::GetRawInstance()->GetConfig();
     conf->EraseBlock(StringHelper::Sprintf("CVars.%s", name));
     Load();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void ConsoleVariable::CopyVariable(const char* from, const char* to) {}
+#else
 void ConsoleVariable::CopyVariable(const char* from, const char* to) {
     auto& variableFrom = mVariables[from];
     if (!variableFrom) {
@@ -239,6 +250,7 @@ void ConsoleVariable::CopyVariable(const char* from, const char* to) {
             break;
     }
 }
+#endif
 
 void ConsoleVariable::Save() {
     std::shared_ptr<Config> conf = Context::GetRawInstance()->GetConfig();

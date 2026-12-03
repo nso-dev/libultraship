@@ -66,17 +66,29 @@ void CVarRegisterColor24(const char* name, Color_RGB8 defaultValue) {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->RegisterColor24(name, defaultValue);
 }
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void CVarClear(const char* name) {}
+#else
 void CVarClear(const char* name) {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->ClearVariable(name);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void CVarClearBlock(const char* name) {}
+#else
 void CVarClearBlock(const char* name) {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->ClearBlock(name);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: nothing clears or copies cvars (no ImGui windows, no callers in SK or the game module) */
+void CVarCopy(const char* from, const char* to) {}
+#else
 void CVarCopy(const char* from, const char* to) {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->CopyVariable(from, to);
 }
+#endif
 
 void CVarLoad() {
     Ship::Context::GetRawInstance()->GetConsoleVariables()->Load();
