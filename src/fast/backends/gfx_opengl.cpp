@@ -18,7 +18,7 @@
 #define FOR_WINDOWS 0
 #endif
 
-#if defined(NSO_CORE_GL)
+#if defined(NSO_RLGL)
 #include "fast/interpreter.h"
 #include <optional>
 #else
@@ -34,7 +34,7 @@
 #include "fast/backends/gfx_nso.h"
 
 namespace Fast {
-#if !defined(NSO_CORE_GL)   /* NSO: gfx_rlgl.cpp is the renderer (no OpenGL calls in the module) */
+#if !defined(NSO_RLGL)   /* NSO: gfx_rlgl.cpp is the renderer (no OpenGL calls in the module) */
 int GfxRenderingAPIOGL::GetMaxTextureSize() {
     GLint max_texture_size;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
@@ -109,8 +109,8 @@ void GfxRenderingAPIOGL::LoadShader(ShaderProgram* new_prg) {
     SetUniforms(new_prg);
 }
 
-#endif // !NSO_CORE_GL
-/* NSO_CORE_GL: the combiner formula helpers below are shared with gfx_rlgl.cpp (NSO's rlgl backend,
+#endif // !NSO_RLGL
+/* NSO_RLGL: the combiner formula helpers below are shared with gfx_rlgl.cpp (NSO's rlgl backend,
  * which replaces the rest of this file there). */
 #define RAND_NOISE "((random(vec3(floor(gl_FragCoord.xy * noise_scale), float(frame_count))) + 1.0) / 2.0)"
 
@@ -256,7 +256,7 @@ std::optional<std::string> opengl_include_fs(const std::string& path) {
     return *inc;
 }
 
-#if !defined(NSO_CORE_GL)
+#if !defined(NSO_RLGL)
 std::string GfxRenderingAPIOGL::BuildFsShader(const CCFeatures& cc_features) {
     prism::Processor processor;
     prism::ContextItems mContext = {
@@ -1269,7 +1269,7 @@ void GfxRenderingAPIOGL::SetSrgbMode() {
 ImTextureID GfxRenderingAPIOGL::GetTextureById(int id) {
     return reinterpret_cast<ImTextureID>(id);
 }
-#endif // !NSO_CORE_GL
+#endif // !NSO_RLGL
 } // namespace Fast
 #endif
 

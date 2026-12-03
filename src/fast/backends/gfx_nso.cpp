@@ -9,6 +9,18 @@
 extern "C" void NsoLusHostSize(uint32_t* width, uint32_t* height) __attribute__((weak));
 extern "C" uint32_t NsoLusRefreshRate(void) __attribute__((weak));
 
+#if defined(NSO_RLGL)
+/* The host window size for Fast3dGui (gfx_sdl2.cpp defined this when it was built in). */
+extern "C" bool NsoLusEmbedHost(int* w, int* h) {
+    uint32_t hw = 0, hh = 0;
+    if (NsoLusHostSize != nullptr) NsoLusHostSize(&hw, &hh);
+    if (hw < 1 || hh < 1) return false;
+    if (w) *w = (int)hw;
+    if (h) *h = (int)hh;
+    return true;
+}
+#endif
+
 namespace Fast {
 bool NsoEmbedded() {
     static const bool on = std::getenv("NSO_EMBED_MODE") != nullptr;

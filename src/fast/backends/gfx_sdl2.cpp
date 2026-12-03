@@ -1,5 +1,5 @@
-/* NSO_CORE_GL: not built in (NSO owns the window; gfx_nso.cpp) */
-#if (defined(ENABLE_OPENGL) || defined(__APPLE__)) && !defined(NSO_CORE_GL)
+/* NSO_RLGL: not built in (NSO owns the window; gfx_nso.cpp) */
+#if (defined(ENABLE_OPENGL) || defined(__APPLE__)) && !defined(NSO_RLGL)
 
 #include <stdio.h>
 
