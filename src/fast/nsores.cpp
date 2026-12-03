@@ -94,7 +94,13 @@ bool Header(const Ship::File& f, uint32_t* type, uint32_t* version) {
 
 // XML DisplayList / Vertex (custom tracks, the HM intro). The old XML factories stay under #else.
 #define NSO_NAME(x) { #x, (uint64_t)(x) }
+#if defined(NSO_RLGL_STDMAP)   /* the original table; define this to bring it back */
 const std::unordered_map<std::string, uint64_t> kNames = {   // G_* macro names the XML uses, by name
+#else
+/* NSO: a plain constant table (looked up one by one, XML display lists are rare). The unordered_map built ~150 strings at
+ * startup and its initializer was ~11 KB of code. */
+const std::pair<const char*, uint64_t> kNames[] = {   // G_* macro names the XML uses, by name
+#endif
     NSO_NAME(G_MTX_PUSH), NSO_NAME(G_MTX_NOPUSH), NSO_NAME(G_MTX_LOAD), NSO_NAME(G_MTX_MUL),
     NSO_NAME(G_MTX_MODELVIEW), NSO_NAME(G_MTX_PROJECTION), NSO_NAME(G_SETOTHERMODE_H), NSO_NAME(G_SETOTHERMODE_L),
     NSO_NAME(G_IM_FMT_RGBA), NSO_NAME(G_IM_FMT_YUV), NSO_NAME(G_IM_FMT_CI), NSO_NAME(G_IM_FMT_IA), NSO_NAME(G_IM_FMT_I),
@@ -136,10 +142,21 @@ const std::pair<const char*, uint64_t> kCombine[] = {   // matched by prefix, in
     NSO_NAME(G_ACMUX_ENVIRONMENT), NSO_NAME(G_ACMUX_1), NSO_NAME(G_ACMUX_0), NSO_NAME(G_ACMUX_LOD_FRACTION),
     NSO_NAME(G_ACMUX_PRIM_LOD_FRAC),
 };
+#if defined(NSO_RLGL_STDMAP)
 uint64_t Name(const char* s, uint64_t def = 0) {
     auto it = s ? kNames.find(s) : kNames.end();
     return it != kNames.end() ? it->second : def;
 }
+#else
+uint64_t Name(const char* s, uint64_t def = 0) {
+    if (s) {
+        for (const auto& [name, value] : kNames) {   // first match, as the map's initializer kept the first of a duplicate
+            if (strcmp(s, name) == 0) return value;
+        }
+    }
+    return def;
+}
+#endif
 uint32_t Combine(const char* s) {
     for (const auto& [name, value] : kCombine) {
         if (s && strncmp(s, name, strlen(name)) == 0) return (uint32_t)value;
