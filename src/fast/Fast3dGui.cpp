@@ -104,6 +104,16 @@ void Fast3dGui::HandleWindowEvents(Fast::WindowEvent event) {
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui platform/renderer backends in the module */
+void Fast3dGui::ImGuiWMInit() {}
+void Fast3dGui::ImGuiWMShutdown() {}
+void Fast3dGui::ImGuiBackendInit() {}
+void Fast3dGui::ImGuiBackendShutdown() {}
+void Fast3dGui::ImGuiBackendNewFrame() {}
+void Fast3dGui::ImGuiWMNewFrame() {}
+void Fast3dGui::RefreshImGuiGamepads() {}
+void Fast3dGui::ImGuiRenderDrawData(ImDrawData* data) {}
+#else
 void Fast3dGui::ImGuiWMInit() {
     if (NsoEmbedded()) return;   /* NSO: no ImGui platform/renderer backends */
     switch (mImpl.Backend) {
@@ -297,6 +307,7 @@ void Fast3dGui::ImGuiRenderDrawData(ImDrawData* data) {
             break;
     }
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
 void Fast3dGui::DrawFloatingWindows() {}
@@ -564,6 +575,11 @@ void Fast3dGui::ApplyResolutionChanges() {
 }
 #endif
 
+#if defined(NSO_RLGL)   /* NSO: integer scale is only used by the stubbed DrawGame ImGui path */
+int16_t Fast3dGui::GetIntegerScaleFactor() {
+    return 1;
+}
+#else
 int16_t Fast3dGui::GetIntegerScaleFactor() {
     const auto interpreter = mInterpreter.lock().get();
     if (!Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger(
@@ -608,6 +624,7 @@ int16_t Fast3dGui::GetIntegerScaleFactor() {
         return factor;
     }
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: no ImGui GUI textures in the module */
 ImTextureID Fast3dGui::GetTextureById(int32_t id) {
