@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: NsoRes (src/fast/nsores.cpp) reads XML and binary Vertex in the RLGL build */
 #include "fast/resource/factory/VertexFactory.h"
 #include "fast/resource/type/Vertex.h"
 #include "spdlog/spdlog.h"
@@ -76,3 +77,4 @@ ResourceFactoryXMLVertexV0::ReadResource(std::shared_ptr<Ship::File> file,
     return vertex;
 }
 } // namespace Fast
+#endif   /* !NSO_RLGL */

@@ -12,6 +12,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <list>
+#include <algorithm>
 
 #include <stb_image.h>
 
@@ -19,6 +21,7 @@
 #include "fast/resource/type/Texture.h"
 #include "fast/ucodehandlers.h"
 #include "libultraship/libultra/gbi.h"
+#include "fast/lus_gbi.h"
 #include "ship/Context.h"
 #include "ship/resource/File.h"
 #include "ship/resource/ResourceManager.h"
@@ -32,7 +35,20 @@
 #include <spdlog/spdlog.h>
 
 namespace Fast {
-int8_t GetEndOpcodeByUCode(UcodeHandlers ucode);   // DisplayListFactory.cpp
+int8_t GetEndOpcodeByUCode(UcodeHandlers ucode) {   // was in DisplayListFactory.cpp
+    switch (ucode) {
+        case ucode_f3d:
+        case ucode_f3db:
+        case ucode_f3dex:
+        case ucode_f3dexb:
+            return F3DEX_G_ENDDL;
+        case ucode_f3dex2:
+        case ucode_s2dex:
+            return F3DEX2_G_ENDDL;
+        default:
+            return -1;
+    }
+}
 }
 
 namespace NsoRes {
@@ -42,6 +58,7 @@ struct Binary {   // one parsed Vertex / DisplayList / Matrix; the vectors never
     std::vector<Gfx> gfx;
     std::array<uint32_t, 16> mtx{};
     std::vector<char> raw;   // Light: the LightEntry bytes
+    std::list<std::string> strs;   // XML DisplayList: the paths its commands point at
     void* ptr = nullptr;   // what RawPointer returns
 };
 std::mutex gMutex;
@@ -75,6 +92,279 @@ bool Header(const Ship::File& f, uint32_t* type, uint32_t* version) {
     return true;
 }
 
+// XML DisplayList / Vertex (custom tracks, the HM intro). The old XML factories stay under #else.
+#define NSO_NAME(x) { #x, (uint64_t)(x) }
+const std::unordered_map<std::string, uint64_t> kNames = {   // G_* macro names the XML uses, by name
+    NSO_NAME(G_MTX_PUSH), NSO_NAME(G_MTX_NOPUSH), NSO_NAME(G_MTX_LOAD), NSO_NAME(G_MTX_MUL),
+    NSO_NAME(G_MTX_MODELVIEW), NSO_NAME(G_MTX_PROJECTION), NSO_NAME(G_SETOTHERMODE_H), NSO_NAME(G_SETOTHERMODE_L),
+    NSO_NAME(G_IM_FMT_RGBA), NSO_NAME(G_IM_FMT_YUV), NSO_NAME(G_IM_FMT_CI), NSO_NAME(G_IM_FMT_IA), NSO_NAME(G_IM_FMT_I),
+    NSO_NAME(G_IM_SIZ_4b), NSO_NAME(G_IM_SIZ_8b), NSO_NAME(G_IM_SIZ_16b), NSO_NAME(G_IM_SIZ_32b), NSO_NAME(G_IM_SIZ_DD),
+    NSO_NAME(G_IM_SIZ_8b_LOAD_BLOCK), { "G_IM_SIZ_16b_LOAD_BLOCK", G_IM_SIZ_16b }, NSO_NAME(G_TX_MIRROR),
+    NSO_NAME(G_TX_CLAMP), NSO_NAME(G_TT_NONE), NSO_NAME(G_TT_RGBA16), NSO_NAME(G_TT_IA16),
+    NSO_NAME(G_SHADE), NSO_NAME(G_LIGHTING), NSO_NAME(G_SHADING_SMOOTH), NSO_NAME(G_ZBUFFER), NSO_NAME(G_TEXTURE_GEN),
+    NSO_NAME(G_TEXTURE_GEN_LINEAR), NSO_NAME(G_CULL_BACK), NSO_NAME(G_CULL_FRONT), NSO_NAME(G_CULL_BOTH),
+    NSO_NAME(G_FOG), NSO_NAME(G_CLIPPING), NSO_NAME(G_AD_PATTERN), NSO_NAME(G_AD_NOTPATTERN), NSO_NAME(G_AD_DISABLE),
+    NSO_NAME(G_AD_NOISE), NSO_NAME(G_CD_MAGICSQ), NSO_NAME(G_CD_BAYER), NSO_NAME(G_CD_NOISE), NSO_NAME(G_CK_NONE),
+    NSO_NAME(G_CK_KEY), NSO_NAME(G_TC_CONV), NSO_NAME(G_TC_FILTCONV), NSO_NAME(G_TC_FILT), NSO_NAME(G_TF_POINT),
+    NSO_NAME(G_TF_AVERAGE), NSO_NAME(G_TF_BILERP), NSO_NAME(G_TL_TILE), NSO_NAME(G_TL_LOD), NSO_NAME(G_TD_CLAMP),
+    NSO_NAME(G_TD_SHARPEN), NSO_NAME(G_TD_DETAIL), NSO_NAME(G_TP_NONE), NSO_NAME(G_TP_PERSP), NSO_NAME(G_CYC_1CYCLE),
+    NSO_NAME(G_CYC_COPY), NSO_NAME(G_CYC_FILL), NSO_NAME(G_CYC_2CYCLE), NSO_NAME(G_PM_1PRIMITIVE),
+    NSO_NAME(G_PM_NPRIMITIVE), NSO_NAME(G_ZS_PIXEL), NSO_NAME(G_ZS_PRIM), NSO_NAME(G_RM_FOG_SHADE_A),
+    NSO_NAME(G_RM_FOG_PRIM_A), NSO_NAME(G_RM_PASS), NSO_NAME(G_RM_ADD), NSO_NAME(G_RM_ADD2), NSO_NAME(G_RM_NOOP),
+    NSO_NAME(G_RM_OPA_SURF), NSO_NAME(G_RM_ZB_OPA_SURF), NSO_NAME(G_RM_ZB_OPA_SURF2), NSO_NAME(G_RM_ZB_OPA_DECAL),
+    NSO_NAME(G_RM_ZB_OPA_DECAL2), NSO_NAME(G_RM_ZB_XLU_SURF), NSO_NAME(G_RM_ZB_XLU_SURF2), NSO_NAME(G_RM_ZB_XLU_DECAL),
+    NSO_NAME(G_RM_ZB_XLU_DECAL2), NSO_NAME(G_RM_ZB_CLD_SURF), NSO_NAME(G_RM_ZB_CLD_SURF2),
+    NSO_NAME(G_RM_AA_ZB_OPA_SURF), NSO_NAME(G_RM_AA_ZB_OPA_SURF2), NSO_NAME(G_RM_AA_ZB_XLU_SURF),
+    NSO_NAME(G_RM_AA_ZB_XLU_SURF2), NSO_NAME(G_RM_AA_ZB_OPA_DECAL), NSO_NAME(G_RM_AA_ZB_OPA_DECAL2),
+    NSO_NAME(G_RM_AA_ZB_XLU_DECAL), NSO_NAME(G_RM_AA_ZB_XLU_DECAL2), NSO_NAME(G_RM_AA_ZB_OPA_INTER),
+    NSO_NAME(G_RM_AA_ZB_OPA_INTER2), NSO_NAME(G_RM_AA_ZB_XLU_INTER), NSO_NAME(G_RM_AA_ZB_XLU_INTER2),
+    NSO_NAME(G_RM_AA_ZB_XLU_LINE), NSO_NAME(G_RM_AA_ZB_XLU_LINE2), NSO_NAME(G_RM_AA_ZB_DEC_LINE),
+    NSO_NAME(G_RM_AA_ZB_DEC_LINE2), NSO_NAME(G_RM_AA_ZB_TEX_EDGE), NSO_NAME(G_RM_AA_ZB_TEX_EDGE2),
+    NSO_NAME(G_RM_AA_ZB_TEX_INTER), NSO_NAME(G_RM_AA_ZB_TEX_INTER2), NSO_NAME(G_RM_AA_ZB_SUB_SURF),
+    NSO_NAME(G_RM_AA_ZB_SUB_SURF2), NSO_NAME(G_RM_AA_ZB_PCL_SURF), NSO_NAME(G_RM_AA_ZB_PCL_SURF2),
+    NSO_NAME(G_RM_AA_ZB_OPA_TERR), NSO_NAME(G_RM_AA_ZB_OPA_TERR2), NSO_NAME(G_RM_AA_ZB_TEX_TERR),
+    NSO_NAME(G_RM_AA_ZB_TEX_TERR2), NSO_NAME(G_RM_AA_ZB_SUB_TERR), NSO_NAME(G_RM_AA_ZB_SUB_TERR2),
+};
+const std::pair<const char*, uint64_t> kCombine[] = {   // matched by prefix, in this order (as the factory did)
+    NSO_NAME(G_CCMUX_COMBINED), NSO_NAME(G_CCMUX_TEXEL0), NSO_NAME(G_CCMUX_TEXEL1), NSO_NAME(G_CCMUX_PRIMITIVE),
+    NSO_NAME(G_CCMUX_SHADE), NSO_NAME(G_CCMUX_ENVIRONMENT), NSO_NAME(G_CCMUX_1), NSO_NAME(G_CCMUX_NOISE),
+    NSO_NAME(G_CCMUX_0), NSO_NAME(G_CCMUX_CENTER), NSO_NAME(G_CCMUX_K4), NSO_NAME(G_CCMUX_SCALE),
+    NSO_NAME(G_CCMUX_COMBINED_ALPHA), NSO_NAME(G_CCMUX_TEXEL0_ALPHA), NSO_NAME(G_CCMUX_TEXEL1_ALPHA),
+    NSO_NAME(G_CCMUX_PRIMITIVE_ALPHA), NSO_NAME(G_CCMUX_SHADE_ALPHA), NSO_NAME(G_CCMUX_ENV_ALPHA),
+    NSO_NAME(G_CCMUX_LOD_FRACTION), NSO_NAME(G_CCMUX_PRIM_LOD_FRAC), NSO_NAME(G_CCMUX_K5), NSO_NAME(G_ACMUX_COMBINED),
+    NSO_NAME(G_ACMUX_TEXEL0), NSO_NAME(G_ACMUX_TEXEL1), NSO_NAME(G_ACMUX_PRIMITIVE), NSO_NAME(G_ACMUX_SHADE),
+    NSO_NAME(G_ACMUX_ENVIRONMENT), NSO_NAME(G_ACMUX_1), NSO_NAME(G_ACMUX_0), NSO_NAME(G_ACMUX_LOD_FRACTION),
+    NSO_NAME(G_ACMUX_PRIM_LOD_FRAC),
+};
+uint64_t Name(const char* s, uint64_t def = 0) {
+    auto it = s ? kNames.find(s) : kNames.end();
+    return it != kNames.end() ? it->second : def;
+}
+uint32_t Combine(const char* s) {
+    for (const auto& [name, value] : kCombine) {
+        if (s && strncmp(s, name, strlen(name)) == 0) return (uint32_t)value;
+    }
+    return G_CCMUX_1;
+}
+uint64_t Flags(const tinyxml2::XMLElement* e) {   // <SetGeometryMode G_ZBUFFER="1" .../>: OR of the attribute names
+    uint64_t f = 0;
+    for (auto a = e->FirstAttribute(); a; a = a->Next()) f |= Name(a->Name());
+    return f;
+}
+bool Segmented(const std::string& p) {   // ">0x0700..." is a segment address, anything else a resource path
+    return p.size() > 2 && p[0] == '>' && p[1] == '0' && (p[2] == 'x' || p[2] == 'X');
+}
+
+bool ParseXml(const std::vector<char>& b, Binary* out) {
+    tinyxml2::XMLDocument doc;
+    if (doc.Parse(b.data(), b.size()) != tinyxml2::XML_SUCCESS || doc.FirstChildElement() == nullptr) return false;
+    const std::string root = doc.FirstChildElement()->Name();
+    if (root == "Vertex") {
+        for (auto c = doc.FirstChildElement()->FirstChildElement("Vtx"); c; c = c->NextSiblingElement("Vtx")) {
+            Vtx v{};
+            v.v.ob[0] = c->IntAttribute("X"), v.v.ob[1] = c->IntAttribute("Y"), v.v.ob[2] = c->IntAttribute("Z");
+            v.v.tc[0] = c->IntAttribute("S"), v.v.tc[1] = c->IntAttribute("T");
+            v.v.cn[0] = c->IntAttribute("R"), v.v.cn[1] = c->IntAttribute("G"), v.v.cn[2] = c->IntAttribute("B");
+            v.v.cn[3] = c->IntAttribute("A");
+            out->vtx.push_back(v);
+        }
+        out->ptr = out->vtx.empty() ? (void*)out->mtx.data() : (void*)out->vtx.data();
+        return true;
+    }
+    if (root != "DisplayList") return false;
+    std::vector<Gfx>& dl = out->gfx;
+    auto str = [&](const char* s) { return (uintptr_t)out->strs.emplace_back(s ? s : "").c_str(); };
+    for (auto c = doc.FirstChildElement()->FirstChildElement(); c; c = c->NextSiblingElement()) {
+        const std::string n = c->Name();
+        auto I = [&](const char* a) { return c->IntAttribute(a); };
+        auto N = [&](const char* a, uint64_t def = 0) { return (uint32_t)Name(c->Attribute(a), def); };
+        auto path = [&](const char* a) { const char* p = c->Attribute(a); return std::string(p ? p : ""); };
+        auto tri = [&](int v0, int v1, int v2, int flag) {
+            Gfx t = gsSP1TriangleOTR(v0, v1, v2, flag);
+            t.words.w0 = (t.words.w0 & 0xFF000000) | v0;
+            t.words.w1 |= (v1 << 16) | v2;
+            return t;
+        };
+        auto otrPath = [&](Gfx t, uint32_t op, const std::string& p) {   // the command with a path instead of an address
+            t.words.w0 = (t.words.w0 & 0x00FFFFFF) + (op << 24);
+            t.words.w1 = str(p.c_str());
+            return t;
+        };
+        Gfx g = gsDPPipeSync();
+        if (n == "PipeSync") {
+        } else if (n == "Texture") {
+            g = gsSPTexture(I("S"), I("T"), I("Level"), I("Tile"), I("On"));
+        } else if (n == "SetPrimColor") {
+            g = gsDPSetPrimColor(I("M"), I("L"), I("R"), I("G"), I("B"), I("A"));
+        } else if (n == "SetPrimDepth") {
+            g = gsDPSetPrimDepth(I("Z"), I("DZ"));
+        } else if (n == "SetFillColor") {
+            g = gsDPSetFillColor(I("C"));
+        } else if (n == "SetFogColor") {
+            g = gsDPSetFogColor(I("R"), I("G"), I("B"), I("A"));
+        } else if (n == "SetBlendColor") {
+            g = gsDPSetBlendColor(I("R"), I("G"), I("B"), I("A"));
+        } else if (n == "SetEnvColor") {
+            g = gsDPSetEnvColor(I("R"), I("G"), I("B"), I("A"));
+        } else if (n == "Grayscale") {
+            g = gsSPGrayscale(c->BoolAttribute("Enabled"));
+        } else if (n == "SetGrayscaleColor") {
+            g = gsDPSetGrayscaleColor(I("R"), I("G"), I("B"), I("A"));
+        } else if (n == "SetDepthSource") {
+            g = gsDPSetDepthSource(I("Mode"));
+        } else if (n == "SetAlphaCompare") {
+            g = gsDPSetAlphaCompare(I("Mode"));
+        } else if (n == "SetAlphaDither") {
+            g = gsDPSetAlphaDither(I("Type"));
+        } else if (n == "SetColorDither") {
+            g = gsDPSetColorDither(I("Type"));
+        } else if (n == "SetCombineKey") {
+            g = gsDPSetCombineKey(I("Type"));
+        } else if (n == "SetTextureFilter") {
+            g = gsDPSetTextureFilter(I("Mode"));
+        } else if (n == "SetTextureLOD") {
+            g = gsDPSetTextureLOD(I("Mode"));
+        } else if (n == "SetTextureDetail") {
+            g = gsDPSetTextureDetail(I("Type"));
+        } else if (n == "SetTexturePersp") {
+            g = gsDPSetTexturePersp(I("Enable"));
+        } else if (n == "PerspNormalize") {
+            g = gsSPPerspNormalize(I("S"));
+        } else if (n == "FogPosition") {
+            g = gsSPFogPosition(I("Min"), I("Max"));
+        } else if (n == "FogFactor") {
+            g = gsSPFogFactor(I("FM"), I("FO"));
+        } else if (n == "NumLites") {
+            g = gsSPNumLights(I("Lites"));
+        } else if (n == "Segment") {
+            g = gsSPSegment(I("Seg"), I("Base"));
+        } else if (n == "Matrix") {
+            const std::string p = path("Path");
+            if (Segmented(p)) {
+                g = gsSPMatrix(strtol(p.c_str() + 1, NULL, 16) | 1, N("Param"));
+            } else {
+                g = otrPath({ gsSPMatrix(0, N("Param")) }, G_MTX_OTR_FILEPATH, p);
+            }
+        } else if (n == "PopMatrix") {
+            g = gsSPPopMatrix(N("Param"));
+        } else if (n == "SetCycleType") {
+            g = gsDPSetCycleType(Flags(c));
+        } else if (n == "PipelineMode") {
+            g = gsDPPipelineMode(Flags(c));
+        } else if (n == "TileSync") {
+            g = gsDPTileSync();
+        } else if (n == "LoadTile") {
+            g = gsDPLoadTile(I("T"), I("Uls"), I("Ult"), I("Lrs"), I("Lrt"));
+        } else if (n == "SetTextureLUT") {
+            g = gsDPSetTextureLUT(N("Mode"));
+        } else if (n == "LoadTLUTCmd") {
+            g = gsDPLoadTLUTCmd(I("Tile"), I("Count"));
+        } else if (n == "SetCombineLERP") {
+            auto C = [&](const char* a) { return Combine(c->Attribute(a)); };
+            g = gsDPSetCombineLERP_NoMacros(C("A0"), C("B0"), C("C0"), C("D0"), C("Aa0"), C("Ab0"), C("Ac0"), C("Ad0"),
+                                            C("A1"), C("B1"), C("C1"), C("D1"), C("Aa1"), C("Ab1"), C("Ac1"), C("Ad1"));
+        } else if (n == "LoadSync") {
+            g = gsDPLoadSync();
+        } else if (n == "LoadBlock") {
+            g = gsDPLoadBlock(I("Tile"), I("Uls"), I("Ult"), I("Lrs"), I("Dxt"));
+        } else if (n == "LoadBlockWide") {
+            Gfx t[2] = { gsDPLoadBlockWide(I("Tile"), I("Uls"), I("Ult"), I("Lrs"), I("Dxt")) };
+            dl.push_back(t[0]);
+            g = t[1];
+        } else if (n == "Triangle1") {
+            g = tri(I("V00"), I("V01"), I("V02"), I("Flag0"));
+        } else if (n == "Triangles2") {
+#ifdef F3DEX_GBI_2
+            g = gsSP2Triangles(I("V00"), I("V01"), I("V02"), I("Flag0"), I("V10"), I("V11"), I("V12"), I("Flag1"));
+#else
+            dl.push_back(tri(I("V00"), I("V01"), I("V02"), I("Flag0")));
+            g = tri(I("V10"), I("V11"), I("V12"), I("Flag1"));
+#endif
+        } else if (n == "LoadVertices") {   // two words: the path, then count / buffer index / offset
+            g.words.w0 = (uintptr_t)G_VTX_OTR_FILEPATH << 24;
+            g.words.w1 = str(c->Attribute("Path"));
+            dl.push_back(g);
+            g.words.w0 = (uintptr_t)I("Count");
+            g.words.w1 = (uintptr_t)((I("VertexBufferIndex") << 16) | I("VertexOffset"));
+        } else if (n == "SetTextureImage") {
+            const std::string p = path("Path");
+            const uint32_t fmt = N("Format"), siz = N("Size", G_IM_SIZ_32b), width = I("Width");
+            if (Segmented(p)) {
+                g = { gsDPSetTextureImage(fmt, siz, width, std::stoul(p.substr(1), nullptr, 16) | 1) };
+            } else {
+                g = otrPath({ gsDPSetTextureImage(fmt, siz, width, 0) }, G_SETTIMG_OTR_FILEPATH, p);
+            }
+            dl.push_back(g);
+            g = gsDPPipeSync();
+        } else if (n == "SetTile") {
+            g = gsDPSetTile(N("Format"), N("Size", G_IM_SIZ_32b), I("Line"), I("TMem"), I("Tile"), I("Palette"),
+                            N("Cmt0") | N("Cmt1"), I("MaskT"), I("ShiftT"), N("Cms0") | N("Cms1"), I("MaskS"),
+                            I("ShiftS"));
+        } else if (n == "SetTileSize") {
+            g = gsDPSetTileSize(I("T"), I("Uls"), I("Ult"), I("Lrs"), I("Lrt"));
+        } else if (n == "SetOtherMode") {
+            g = gsSPSetOtherMode(N("Cmd"), I("Sft"), I("Length"), (uint32_t)Flags(c));
+        } else if (n == "LoadTextureBlock") {   // G_TX_NOMIRROR and G_TX_WRAP are 0
+            const uint32_t fmt = I("Format"), siz = I("Size"), w = I("Width"), h = I("Height");
+            const uint32_t cms = (c->Attribute("CMS_TXMirror") ? G_TX_MIRROR : 0) | (c->Attribute("CMS_TXClamp") ? G_TX_CLAMP : 0);
+            const uint32_t cmt = (c->Attribute("CMT_TXMirror") ? G_TX_MIRROR : 0) | (c->Attribute("CMT_TXClamp") ? G_TX_CLAMP : 0);
+            Gfx t[7] = {};
+#define NSO_LTB(S) { Gfx x[7] = { gsDPLoadTextureBlock(0, fmt, G_IM_SIZ_##S, w, h, 0, cms, cmt, I("MaskS"), I("MaskT"), I("ShiftS"), I("ShiftT")) }; std::copy(x, x + 7, t); }
+            if (siz == 0) NSO_LTB(4b) else if (siz == 1) NSO_LTB(8b) else if (siz == 2) NSO_LTB(16b) else if (siz == 3) NSO_LTB(32b)
+            dl.push_back(otrPath({ gsDPSetTextureImage(fmt, siz, w, 0) }, G_SETTIMG_OTR_FILEPATH, path("Path")));
+            dl.insert(dl.end(), t + 1, t + 7);
+        } else if (n == "EndDisplayList") {
+            g = gsSPEndDisplayList();
+        } else if (n == "CullDisplayList") {
+            g = gsSPCullDisplayList(I("Start"), I("End"));
+        } else if (n == "ClipRatio") {   // then the PipeSync below, as the factory did
+            Gfx t[4] = {};
+            switch (I("Start")) {
+#define NSO_CR(k) case k: { Gfx x[4] = { gsSPClipRatio(FRUSTRATIO_##k) }; std::copy(x, x + 4, t); } break;
+                NSO_CR(1) NSO_CR(2) NSO_CR(3) NSO_CR(4) NSO_CR(5) NSO_CR(6)
+            }
+            dl.insert(dl.end(), t, t + 4);
+        } else if (n == "JumpToDisplayList" || n == "CallDisplayList") {
+            const std::string p = path("Path");
+            const bool jump = n == "JumpToDisplayList";
+            if (Segmented(p) && jump) {
+                g = { gsSPBranchListOTRHash(std::stoul(p.substr(1), nullptr, 16) | 1) };
+            } else if (Segmented(p)) {
+                g = { gsSPDisplayList(std::stoul(p.substr(1), nullptr, 16) | 1) };
+            } else if (jump) {
+                g = gsSPBranchListOTRFilePath((char*)str(p.c_str()));
+            } else {
+                g = gsSPDisplayListOTRFilePath((char*)str(p.c_str()));
+            }
+        } else if (n == "ClearGeometryMode") {
+            g = gsSPClearGeometryMode(Flags(c));
+        } else if (n == "SetGeometryMode") {
+            g = gsSPSetGeometryMode(Flags(c));
+        } else if (n == "LightColor") {   // then the PipeSync below, as the factory did
+            const uint32_t col = I("Col");
+            Gfx t[2] = {};
+            switch (I("N")) {
+#define NSO_LC(k) case k: { Gfx x[2] = { gsSPLightColor(LIGHT_##k, col) }; std::copy(x, x + 2, t); } break;
+                NSO_LC(1) NSO_LC(2) NSO_LC(3) NSO_LC(4) NSO_LC(5) NSO_LC(6) NSO_LC(7) NSO_LC(8)
+            }
+            dl.insert(dl.end(), t, t + 2);
+        } else if (n == "SetRenderMode") {
+            g = gsDPSetRenderMode(N("Mode1"), N("Mode2"));
+        } else if (n == "PushShader" || n == "PopShader") {   // then the PipeSync below, as the factory did
+            const char* shader = n == "PushShader" ? c->Attribute("Shader") : nullptr;
+            Gfx t;
+            t.words.w0 = (uintptr_t)_SHIFTL(n == "PushShader" ? G_PUSH_SHADER : G_POP_SHADER, 24, 8);
+            t.words.w1 = shader ? str(shader) : 0;
+            dl.push_back(t);
+        } else {
+            printf("DisplayListXML: Unknown node %s\n", n.c_str());
+        }
+        dl.push_back(g);
+    }
+    out->ptr = dl.data();
+    return true;
+}
+
 Binary* LoadBinary(const std::string& path) {
     {
         std::lock_guard<std::mutex> lock(gMutex);
@@ -87,6 +377,17 @@ Binary* LoadBinary(const std::string& path) {
         }
     }
     auto file = Manager()->GetArchiveManager()->LoadFile(path);
+    if (file && file->Buffer && !file->Buffer->empty() && (*file->Buffer)[0] == '<') {   // XML DisplayList / Vertex
+        auto out = std::make_unique<Binary>();
+        std::lock_guard<std::mutex> lock(gMutex);
+        if (!ParseXml(*file->Buffer, out.get())) {
+            gNot.insert("b:" + path);
+            return nullptr;
+        }
+        auto& slot = gBinary[path];
+        if (!slot) slot = std::move(out);
+        return slot.get();
+    }
     uint32_t type, version;
     if (!file || !Header(*file, &type, &version) || version != 0 ||
         (type != static_cast<uint32_t>(Fast::ResourceType::Vertex) &&

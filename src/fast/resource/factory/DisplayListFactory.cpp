@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: NsoRes (src/fast/nsores.cpp) reads XML and binary DisplayLists in the RLGL build */
 #include "fast/resource/factory/DisplayListFactory.h"
 #include "fast/resource/type/DisplayList.h"
 #include "spdlog/spdlog.h"
@@ -1199,3 +1200,4 @@ ResourceFactoryXMLDisplayListV0::ReadResource(std::shared_ptr<Ship::File> file,
     return dl;
 }
 } // namespace Fast
+#endif   /* !NSO_RLGL */
