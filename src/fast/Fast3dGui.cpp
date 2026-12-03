@@ -609,6 +609,41 @@ int16_t Fast3dGui::GetIntegerScaleFactor() {
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui GUI textures in the module */
+ImTextureID Fast3dGui::GetTextureById(int32_t id) {
+    return nullptr;
+}
+
+bool Fast3dGui::HasTextureByName(const std::string& name) {
+    return false;
+}
+
+ImTextureID Fast3dGui::GetTextureByName(const std::string& name) {
+    return nullptr;
+}
+
+ImVec2 Fast3dGui::GetTextureSize(const std::string& name) {
+    return ImVec2(0, 0);
+}
+
+void Fast3dGui::LoadTextureFromRawImage(const std::string& name, const std::string& path) {
+}
+
+void Fast3dGui::LoadTextureFromResource(const std::string& name, std::shared_ptr<Ship::GuiTexture> texture) {
+}
+
+void Fast3dGui::LoadGuiTexture(const std::string& name, const Fast::Texture& res, const std::string& palettePath,
+                               const ImVec4& tint) {
+}
+
+void Fast3dGui::LoadGuiTexture(const std::string& name, const std::string& path, const std::string& palettePath,
+                               const ImVec4& tint) {
+}
+
+void Fast3dGui::UnloadTexture(const std::string& name) {
+}
+
+#else
 ImTextureID Fast3dGui::GetTextureById(int32_t id) {
     GfxRenderingAPI* api = mInterpreter.lock()->GetCurrentRenderingAPI();
     return api->GetTextureById(id);
@@ -850,5 +885,6 @@ void Fast3dGui::UnloadTexture(const std::string& name) {
         mGuiTextures.erase(name);
     }
 }
+#endif
 
 } // namespace Fast
