@@ -397,6 +397,9 @@ void Gui::SaveConsoleVariablesNextFrame() {
     mNeedsConsoleVariableSave = true;
 }
 
+#if defined(NSO_RLGL)   /* NSO: no ImGui windows in the module; every caller passes none or is compiled out (Engine.cpp, ImguiUI.cpp), so the map stays empty */
+void Gui::AddGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {}
+#else
 void Gui::AddGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {
     if (mGuiWindows.contains(guiWindow->GetName())) {
         SPDLOG_ERROR("ImGui::AddGuiWindow: Attempting to add duplicate window name {}", guiWindow->GetName());
@@ -406,6 +409,7 @@ void Gui::AddGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {
     mGuiWindows[guiWindow->GetName()] = guiWindow;
     guiWindow->Init();
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
 void Gui::RemoveGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {}
@@ -415,9 +419,13 @@ void Gui::RemoveGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {
 }
 #endif
 
+#if defined(NSO_RLGL)   /* NSO: nothing is ever added to mGuiWindows, and no caller is linked */
+void Gui::RemoveGuiWindow(const std::string& name) {}
+#else
 void Gui::RemoveGuiWindow(const std::string& name) {
     mGuiWindows.erase(name);
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
 void Ship::Gui::RemoveAllGuiWindows() {}
@@ -471,9 +479,13 @@ std::shared_ptr<GuiMenuBar> Gui::GetMenuBar() {
     return mMenuBar;
 }
 
+#if defined(NSO_RLGL)   /* NSO: SetMenuBar/SetMenu are no-ops here, so there is never a menu or menu bar */
+bool Gui::GetMenuOrMenubarVisible() { return false; }
+#else
 bool Gui::GetMenuOrMenubarVisible() {
     return (GetMenuBar() && GetMenuBar()->IsVisible()) || (GetMenu() && GetMenu()->IsVisible());
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
 bool Gui::IsMouseOverAnyGuiItem() { return false; }
