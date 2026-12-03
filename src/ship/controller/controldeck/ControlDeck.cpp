@@ -84,12 +84,16 @@ bool ControlDeck::AllGameInputBlocked() {
     return !mGameInputBlockers.empty();
 }
 
+#if defined(NSO_RLGL)   /* NSO: only the SDL mappings, controller bridge and Input Editor call these; none is linked under NSO_RLGL */
+bool ControlDeck::GamepadGameInputBlocked() { return AllGameInputBlocked(); }
+#else
 bool ControlDeck::GamepadGameInputBlocked() {
     // block controller input when using the controller to navigate imgui menus
     return AllGameInputBlocked() ||
            Context::GetRawInstance()->GetWindow()->GetGui()->GetMenuOrMenubarVisible() &&
                Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0);
 }
+#endif
 
 #if defined(NSO_RLGL)   /* NSO: no ImGui in the module */
 bool ControlDeck::KeyboardGameInputBlocked() { return AllGameInputBlocked(); }
@@ -126,13 +130,21 @@ std::shared_ptr<Controller> ControlDeck::GetControllerByPort(uint8_t port) {
 }
 #endif
 
+#if defined(NSO_RLGL)   /* NSO: only the SDL mappings, controller bridge and Input Editor call these; none is linked under NSO_RLGL */
+void ControlDeck::BlockGameInput(int32_t blockId) {}
+#else
 void ControlDeck::BlockGameInput(int32_t blockId) {
     mGameInputBlockers[blockId] = true;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: only the SDL mappings, controller bridge and Input Editor call these; none is linked under NSO_RLGL */
+void ControlDeck::UnblockGameInput(int32_t blockId) {}
+#else
 void ControlDeck::UnblockGameInput(int32_t blockId) {
     mGameInputBlockers.erase(blockId);
 }
+#endif
 
 std::shared_ptr<ConnectedPhysicalDeviceManager> ControlDeck::GetConnectedPhysicalDeviceManager() {
     return mConnectedPhysicalDeviceManager;
@@ -150,6 +162,9 @@ const std::unordered_map<CONTROLLERBUTTONS_T, std::string>& ControlDeck::GetAllB
     return mButtonNames;
 }
 
+#if defined(NSO_RLGL)   /* NSO: only the SDL mappings, controller bridge and Input Editor call these; none is linked under NSO_RLGL */
+std::string ControlDeck::GetButtonNameForBitmask(CONTROLLERBUTTONS_T bitmask) { return std::to_string(bitmask); }
+#else
 std::string ControlDeck::GetButtonNameForBitmask(CONTROLLERBUTTONS_T bitmask) {
     // if we don't have a name for this bitmask,
     // return the stringified bitmask
@@ -159,4 +174,5 @@ std::string ControlDeck::GetButtonNameForBitmask(CONTROLLERBUTTONS_T bitmask) {
 
     return mButtonNames[bitmask];
 }
+#endif
 } // namespace Ship

@@ -68,6 +68,15 @@ Context::~Context() {
 #endif
 }
 
+#if defined(NSO_RLGL)   /* NSO: Engine.cpp uses CreateUninitializedInstance; nothing calls CreateInstance */
+Context* Context::CreateInstance(const std::string& name, const std::string& shortName,
+                                 const std::string& configFilePath, const std::vector<std::string>& archivePaths,
+                                 const std::unordered_set<uint32_t>& validHashes, uint32_t reservedThreadCount,
+                                 AudioSettings audioSettings, std::shared_ptr<Window> window,
+                                 std::shared_ptr<ControlDeck> controlDeck) {
+    return nullptr;
+}
+#else
 Context* Context::CreateInstance(const std::string& name, const std::string& shortName,
                                  const std::string& configFilePath, const std::vector<std::string>& archivePaths,
                                  const std::unordered_set<uint32_t>& validHashes, uint32_t reservedThreadCount,
@@ -87,6 +96,7 @@ Context* Context::CreateInstance(const std::string& name, const std::string& sho
 
     return GetRawInstance();
 }
+#endif
 
 Context* Context::CreateUninitializedInstance(const std::string& name, const std::string& shortName,
                                               const std::string& configFilePath) {

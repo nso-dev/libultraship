@@ -40,17 +40,29 @@ size_t ResourceGetSizeByName(const char* name) {
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceSize(name);
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in the linked module (only src/port/ui and other files not built under NSO_RLGL); not imported by the game */
+size_t ResourceGetSizeByCrc(uint64_t crc) { return 0; }
+#else
 size_t ResourceGetSizeByCrc(uint64_t crc) {
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceSize(crc);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in the linked module (only src/port/ui and other files not built under NSO_RLGL); not imported by the game */
+uint8_t ResourceGetIsCustomByName(const char* name) { return 0; }
+#else
 uint8_t ResourceGetIsCustomByName(const char* name) {
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceIsCustom(name);
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: no callers in the linked module (only src/port/ui and other files not built under NSO_RLGL); not imported by the game */
+uint8_t ResourceGetIsCustomByCrc(uint64_t crc) { return 0; }
+#else
 uint8_t ResourceGetIsCustomByCrc(uint64_t crc) {
     return Ship::Context::GetRawInstance()->GetResourceManager()->GetResourceIsCustom(crc);
 }
+#endif
 
 void* ResourceGetDataByName(const char* name) {
 #if defined(NSO_RLGL)
@@ -191,6 +203,9 @@ void ResourceDirtyByName(const char* name) {
     }
 }
 
+#if defined(NSO_RLGL)   /* NSO: no callers in the linked module (only src/port/ui and other files not built under NSO_RLGL); not imported by the game */
+void ResourceDirtyByCrc(uint64_t crc) {}
+#else
 void ResourceDirtyByCrc(uint64_t crc) {
     auto resource = ResourceLoad(crc);
 
@@ -198,6 +213,7 @@ void ResourceDirtyByCrc(uint64_t crc) {
         resource->Dirty();
     }
 }
+#endif
 
 void ResourceUnloadByName(const char* name) {
     Ship::Context::GetRawInstance()->GetResourceManager()->UnloadResource(name);

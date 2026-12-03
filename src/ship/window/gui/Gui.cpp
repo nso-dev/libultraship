@@ -407,18 +407,29 @@ void Gui::AddGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {
     guiWindow->Init();
 }
 
+#if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
+void Gui::RemoveGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {}
+#else
 void Gui::RemoveGuiWindow(std::shared_ptr<GuiWindow> guiWindow) {
     RemoveGuiWindow(guiWindow->GetName());
 }
+#endif
 
 void Gui::RemoveGuiWindow(const std::string& name) {
     mGuiWindows.erase(name);
 }
 
+#if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
+void Ship::Gui::RemoveAllGuiWindows() {}
+#else
 void Ship::Gui::RemoveAllGuiWindows() {
     mGuiWindows.clear();
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
+std::shared_ptr<GuiWindow> Gui::GetGuiWindow(const std::string& name) { return nullptr; }
+#else
 std::shared_ptr<GuiWindow> Gui::GetGuiWindow(const std::string& name) {
     if (mGuiWindows.contains(name)) {
         return mGuiWindows[name];
@@ -426,11 +437,15 @@ std::shared_ptr<GuiWindow> Gui::GetGuiWindow(const std::string& name) {
         return nullptr;
     }
 }
+#endif
 
 std::shared_ptr<GameOverlay> Gui::GetGameOverlay() {
     return mGameOverlay;
 }
 
+#if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
+void Gui::SetMenuBar(std::shared_ptr<GuiMenuBar> menuBar) {}
+#else
 void Gui::SetMenuBar(std::shared_ptr<GuiMenuBar> menuBar) {
     mMenuBar = menuBar;
 
@@ -438,7 +453,11 @@ void Gui::SetMenuBar(std::shared_ptr<GuiMenuBar> menuBar) {
         GetMenuBar()->Init();
     }
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: callers (ImguiUI.cpp, Editor.cpp) are compiled out under NSO_RLGL; no ImGui windows or menus */
+void Gui::SetMenu(std::shared_ptr<GuiWindow> menu) {}
+#else
 void Gui::SetMenu(std::shared_ptr<GuiWindow> menu) {
     mMenu = menu;
 
@@ -446,6 +465,7 @@ void Gui::SetMenu(std::shared_ptr<GuiWindow> menu) {
         GetMenu()->Init();
     }
 }
+#endif
 
 std::shared_ptr<GuiMenuBar> Gui::GetMenuBar() {
     return mMenuBar;

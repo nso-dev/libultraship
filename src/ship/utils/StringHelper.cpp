@@ -179,6 +179,9 @@ bool StringHelper::IEquals(const std::string& a, const std::string& b) {
     return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](char a, char b) { return tolower(a) == tolower(b); });
 }
 
+#if defined(NSO_RLGL)   /* NSO: callers are Keystore.cpp (not linked) and Archive::Validate (ENABLE_SCRIPTING off) */
+std::vector<uint8_t> StringHelper::HexToBytes(const std::string& hex) { return {}; }
+#else
 std::vector<uint8_t> StringHelper::HexToBytes(const std::string& hex) {
     std::vector<uint8_t> bytes;
     for (size_t i = 0; i < hex.length(); i += 2) {
@@ -188,7 +191,11 @@ std::vector<uint8_t> StringHelper::HexToBytes(const std::string& hex) {
     }
     return bytes;
 }
+#endif
 
+#if defined(NSO_RLGL)   /* NSO: callers are Keystore.cpp (not linked) and Archive::Validate (ENABLE_SCRIPTING off) */
+std::string StringHelper::BytesToHex(const std::vector<unsigned char>& bytes) { return std::string(); }
+#else
 std::string StringHelper::BytesToHex(const std::vector<unsigned char>& bytes) {
     std::string hexString;
     static const char sHexChars[] = "0123456789abcdef";
@@ -201,3 +208,4 @@ std::string StringHelper::BytesToHex(const std::vector<unsigned char>& bytes) {
 
     return hexString;
 }
+#endif
