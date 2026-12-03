@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: the module draws no ImGui; this window is not built into it */
 #include "libultraship/window/gui/InputEditorWindow.h"
 #include "ship/Context.h"
 #include "ship/window/gui/Gui.h"
@@ -1427,3 +1428,5 @@ void InputEditorWindow::OffsetMappingPopup() {
     ImGui::SetNextWindowPos(pos);
 }
 } // namespace LUS
+
+#endif

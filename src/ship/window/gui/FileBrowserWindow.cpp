@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: the module draws no ImGui; this window is not built into it */
 #include "ship/window/gui/FileBrowserWindow.h"
 #include "ship/window/gui/IconsFontAwesome4.h"
 
@@ -439,3 +440,5 @@ bool FileBrowserWindow::IsOpen() {
 }
 
 } // namespace Ship
+
+#endif

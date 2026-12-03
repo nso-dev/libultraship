@@ -27,16 +27,19 @@ Gui::Gui(std::vector<std::shared_ptr<GuiWindow>> guiWindows) : mNeedsConsoleVari
         AddGuiWindow(guiWindow);
     }
 
+#if !defined(NSO_RLGL)   /* NSO: the module draws no ImGui, so no Stats/Console/FileBrowser windows */
     // Add default windows if we don't already have one by the name
     if (GetGuiWindow("Stats") == nullptr) {
         AddGuiWindow(std::make_shared<StatsWindow>(CVAR_STATS_WINDOW_OPEN, "Stats"));
     }
 
+#endif
     if (GetGuiWindow("SDLAddRemoveDeviceEventHandler") == nullptr) {
         AddGuiWindow(std::make_shared<SDLAddRemoveDeviceEventHandler>("gOpenWindows.SDLAddRemoveDeviceEventHandler",
                                                                       "SDLAddRemoveDeviceEventHandler"));
     }
 
+#if !defined(NSO_RLGL)
     if (GetGuiWindow("Console") == nullptr) {
         AddGuiWindow(std::make_shared<ConsoleWindow>(CVAR_CONSOLE_WINDOW_OPEN, "Console", ImVec2(520, 600),
                                                      ImGuiWindowFlags_NoFocusOnAppearing));
@@ -49,6 +52,7 @@ Gui::Gui(std::vector<std::shared_ptr<GuiWindow>> guiWindows) : mNeedsConsoleVari
     if (GetGuiWindow("FileBrowser") == nullptr) {
         AddGuiWindow(std::make_shared<FileBrowserWindow>("", true, "FileBrowser"));
     }
+#endif
 }
 
 Gui::Gui() : Gui(std::vector<std::shared_ptr<GuiWindow>>()) {
@@ -101,9 +105,11 @@ void Gui::Init() {
         mImGuiIo->ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
     }
 
+#if !defined(NSO_RLGL)
     GetGuiWindow("Stats")->Init();
     GetGuiWindow("Console")->Init();
     GetGuiWindow("FileBrowser")->Init();
+#endif
     GetGameOverlay()->Init();
 
     Context::GetRawInstance()->GetResourceManager()->GetResourceLoader()->RegisterResourceFactory(
@@ -244,6 +250,7 @@ void Gui::DrawMenu() {
         }
     }
 
+#if !defined(NSO_RLGL)   /* NSO: no ConsoleWindow */
     // Mac interprets this as cmd+r when io.ConfigMacOSXBehavior is on (on by default)
     if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) &&
         ImGui::IsKeyPressed(ImGuiKey_R, false)) {
@@ -251,6 +258,7 @@ void Gui::DrawMenu() {
             Context::GetRawInstance()->GetWindow()->GetGui()->GetGuiWindow("Console"))
             ->Dispatch("reset");
     }
+#endif
 
     if (GetMenuBar()) {
         GetMenuBar()->Update();

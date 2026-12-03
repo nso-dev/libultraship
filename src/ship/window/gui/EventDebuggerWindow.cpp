@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: the module draws no ImGui; this window is not built into it */
 #include "ship/window/gui/EventDebuggerWindow.h"
 
 #include <string>
@@ -124,3 +125,4 @@ void EventDebuggerWindow::InitElement() {
 }
 
 } // namespace Ship
+#endif

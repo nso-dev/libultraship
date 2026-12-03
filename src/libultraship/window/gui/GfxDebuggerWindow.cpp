@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: the module draws no ImGui; this window is not built into it */
 #include "libultraship/window/gui/GfxDebuggerWindow.h"
 #include <imgui.h>
 #include <spdlog/spdlog.h>
@@ -747,3 +748,5 @@ void GfxDebuggerWindow::DrawElement() {
 }
 
 } // namespace LUS
+
+#endif
