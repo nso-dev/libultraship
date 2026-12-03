@@ -370,13 +370,17 @@ void ResourceManager::DirtyResources(const std::string& searchMask) {
     DirtyResources({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive });
 }
 
+#if !defined(NSO_RLGL)   /* NSO: nothing calls it in the RLGL build */
 void ResourceManager::UnloadResourcesAsync(const std::string& searchMask, BS::priority_t priority) {
     UnloadResourcesAsync({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive }, priority);
 }
+#endif
 
+#if !defined(NSO_RLGL)   /* NSO: nothing calls it in the RLGL build */
 void ResourceManager::UnloadResourcesAsync(const ResourceFilter& filter, BS::priority_t priority) {
     mThreadPool->submit_task([this, filter]() -> void { UnloadResourcesProcess(filter); }, priority);
 }
+#endif
 
 void ResourceManager::UnloadResources(const std::string& searchMask) {
     UnloadResources({ { searchMask }, {}, mDefaultCacheOwner, mDefaultCacheArchive });
@@ -421,10 +425,12 @@ size_t ResourceManager::UnloadResource(const std::string& filePath) {
     return UnloadResource({ filePath, mDefaultCacheOwner, mDefaultCacheArchive });
 }
 
+#if !defined(NSO_RLGL)   /* NSO: nothing calls it in the RLGL build */
 void ResourceManager::CacheExternalResource(const std::string& filePath, std::shared_ptr<IResource> resource) {
     const std::lock_guard<std::mutex> lock(mMutex);
     mResourceCache[{ filePath, mDefaultCacheOwner, mDefaultCacheArchive }] = resource;
 }
+#endif
 
 bool ResourceManager::WriteResource(const ResourceIdentifier& identifier, const std::vector<uint8_t>& data,
                                     bool unloadFile) {
@@ -454,9 +460,11 @@ bool ResourceManager::OtrSignatureCheck(const char* fileName) {
     return strncmp(fileName, sOtrSignature, strlen(sOtrSignature)) == 0;
 }
 
+#if !defined(NSO_RLGL)   /* NSO: nothing calls it in the RLGL build */
 bool ResourceManager::IsAltAssetsEnabled() {
     return mAltAssetsEnabled;
 }
+#endif
 
 void ResourceManager::SetAltAssetsEnabled(bool isEnabled) {
     mAltAssetsEnabled = isEnabled;

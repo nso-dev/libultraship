@@ -13,6 +13,193 @@
 #include "ship/utils/glob.h"
 #include "ship/utils/StrHash64.h"
 
+#if defined(NSO_RLGL)
+/* NSO: ArchiveManager for the RLGL build: .o2r archives only (no folder / MPQ archives, no scripting hooks),
+ * no RemoveArchive, GetArchiveListInPaths or AddGameVersion (nothing calls them). The original follows under #else. */
+namespace Ship {
+ArchiveManager::ArchiveManager() {
+}
+
+void ArchiveManager::Init(const std::vector<std::string>& archivePaths) {
+    Init(archivePaths, {});
+}
+
+void ArchiveManager::Init(const std::vector<std::string>& archivePaths,
+                          const std::unordered_set<uint32_t>& validGameVersions) {
+    mValidGameVersions = validGameVersions;
+    for (const auto& archivePath : archivePaths) {
+        if (archivePath.empty()) {
+            continue;
+        }
+        std::vector<std::string> files;
+        if (std::filesystem::is_directory(archivePath)) {
+            for (const auto& p : std::filesystem::directory_iterator(archivePath)) {
+                if (StringHelper::IEquals(p.path().extension().string(), ".zip") ||
+                    StringHelper::IEquals(p.path().extension().string(), ".o2r")) {
+                    files.push_back(std::filesystem::absolute(p).string());
+                }
+            }
+        } else if (std::filesystem::is_regular_file(archivePath)) {
+            files.push_back(std::filesystem::absolute(archivePath).string());
+        } else {
+            SPDLOG_WARN("The archive at path {} does not exist", std::filesystem::absolute(archivePath).string());
+        }
+        for (const auto& f : files) {
+            SPDLOG_INFO("Reading archive: {}", f);
+            auto archive = std::make_shared<O2rArchive>(f);
+            archive->Load();
+            AddArchive(archive);
+        }
+    }
+}
+
+ArchiveManager::~ArchiveManager() {
+    mArchives.clear();
+}
+
+bool ArchiveManager::IsLoaded() {
+    return !mArchives.empty();
+}
+
+std::shared_ptr<File> ArchiveManager::LoadFile(const std::string& filePath) {
+    return filePath.empty() ? nullptr : LoadFile(CRC64(filePath.c_str()));
+}
+
+std::shared_ptr<File> ArchiveManager::LoadFile(uint64_t hash) {
+    auto it = mFileToArchive.find(hash);
+    return (it == mFileToArchive.end() || it->second == nullptr) ? nullptr : it->second->LoadFile(hash);
+}
+
+bool ArchiveManager::HasFile(const std::string& filePath) {
+    return HasFile(CRC64(filePath.c_str()));
+}
+
+bool ArchiveManager::HasFile(uint64_t hash) {
+    return mFileToArchive.count(hash) > 0;
+}
+
+std::shared_ptr<Archive> ArchiveManager::GetArchiveFromFile(const std::string& filePath) {
+    return mFileToArchive[CRC64(filePath.c_str())];
+}
+
+std::shared_ptr<std::vector<std::string>> ArchiveManager::ListFiles(const std::string& searchMask) {
+    std::list<std::string> includes = {};
+    if (!searchMask.empty()) {
+        includes.push_back(searchMask);
+    }
+    return ListFiles(includes, {});
+}
+
+std::shared_ptr<std::vector<std::string>> ArchiveManager::ListFiles(const std::list<std::string>& includes,
+                                                                    const std::list<std::string>& excludes) {
+    auto list = std::make_shared<std::vector<std::string>>();
+    auto matches = [](const std::list<std::string>& masks, const std::string& path) {
+        for (const auto& m : masks) {
+            if (glob_match(m.c_str(), path.c_str())) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const auto& [hash, path] : mHashes) {
+        if ((includes.empty() || matches(includes, path)) && !matches(excludes, path)) {
+            list->push_back(path);
+        }
+    }
+    return list;
+}
+
+std::shared_ptr<std::vector<std::string>> ArchiveManager::ListDirectories(const std::string& searchMask) {
+    auto list = std::make_shared<std::vector<std::string>>();
+    for (const std::string& dir : mDirectories) {
+        if (glob_match(searchMask.c_str(), dir.c_str())) {
+            list->push_back(dir);
+        }
+    }
+    return list;
+}
+
+std::vector<uint32_t> ArchiveManager::GetGameVersions() {
+    return mGameVersions;
+}
+
+std::shared_ptr<std::vector<std::shared_ptr<Archive>>> ArchiveManager::GetArchives() {
+    return std::make_shared<std::vector<std::shared_ptr<Archive>>>(mArchives);
+}
+
+void ArchiveManager::ResetVirtualFileSystem() {
+    auto archives = mArchives;
+    mArchives.clear();
+    mGameVersions.clear();
+    mHashes.clear();
+    mFileToArchive.clear();
+    for (const auto& archive : archives) {
+        archive->Unload();
+        archive->Load();
+        AddArchive(archive);
+    }
+}
+
+bool ArchiveManager::WriteFile(std::shared_ptr<Archive> archive, const std::string& filePath,
+                               const std::vector<uint8_t>& data) {
+    if (archive && archive->WriteFile(filePath, data)) {
+        auto hash = CRC64(filePath.c_str());
+        mHashes[hash] = filePath;
+        mFileToArchive[hash] = archive;
+        return true;
+    }
+    return false;
+}
+
+void ArchiveManager::SetArchives(std::shared_ptr<std::vector<std::shared_ptr<Archive>>> archives) {
+    mArchives.clear();
+    if (archives) {
+        mArchives = *archives;
+    }
+    ResetVirtualFileSystem();
+}
+
+const std::string* ArchiveManager::HashToString(uint64_t hash) const {
+    auto it = mHashes.find(hash);
+    return it != mHashes.end() ? &it->second : nullptr;
+}
+
+const char* ArchiveManager::HashToCString(uint64_t hash) const {
+    const std::string* hashStr = HashToString(hash);
+    return hashStr != nullptr ? hashStr->c_str() : nullptr;
+}
+
+std::shared_ptr<Archive> ArchiveManager::AddArchive(std::shared_ptr<Archive> archive) {
+    if (!archive->IsLoaded()) {
+        SPDLOG_WARN("Attempting to add unloaded Archive at {} to Archive Manager", archive->GetPath());
+        return nullptr;
+    }
+    if (!IsGameVersionValid(archive->GetGameVersion())) {
+        SPDLOG_WARN("Attempting to add Archive at {} with invalid Game Version {} to Archive Manager",
+                    archive->GetPath(), archive->GetGameVersion());
+        return nullptr;
+    }
+    SPDLOG_INFO("Adding Archive {} to Archive Manager", archive->GetPath());
+    mArchives.push_back(archive);
+    if (archive->HasGameVersion()) {
+        mGameVersions.push_back(archive->GetGameVersion());
+    }
+    for (auto& [hash, filename] : *archive->ListFiles()) {
+        mHashes[hash] = filename;
+        mFileToArchive[hash] = archive;
+        const size_t lastSlash = filename.find_last_of('/');
+        if (lastSlash != std::string::npos) {
+            mDirectories.insert(filename.substr(0, lastSlash));
+        }
+    }
+    return archive;
+}
+
+bool ArchiveManager::IsGameVersionValid(uint32_t gameVersion) {
+    return mValidGameVersions.empty() || mValidGameVersions.contains(gameVersion);
+}
+} // namespace Ship
+#else
 namespace Ship {
 ArchiveManager::ArchiveManager() {
 }
@@ -307,3 +494,5 @@ UntrustedArchiveHandler ArchiveManager::GetUntrustedArchiveHandler() const {
 #endif
 
 } // namespace Ship
+
+#endif // !NSO_RLGL

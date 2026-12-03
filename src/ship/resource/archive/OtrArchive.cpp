@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: not in the RLGL build (.o2r only) */
 #ifdef INCLUDE_MPQ_SUPPORT
 
 #include "ship/resource/archive/OtrArchive.h"
@@ -113,3 +114,5 @@ bool OtrArchive::WriteFile(const std::string& filename, const std::vector<uint8_
 } // namespace Ship
 
 #endif // INCLUDE_MPQ_SUPPORT
+
+#endif // !NSO_RLGL
