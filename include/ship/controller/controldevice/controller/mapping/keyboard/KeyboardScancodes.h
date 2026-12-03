@@ -156,6 +156,15 @@ typedef enum WheelDirection {
 } WheelDirection;
 
 #ifdef __cplusplus
+#if defined(NSO_RLGL)   /* NSO: constant tables. A static std::string array in a header is built (and destroyed) at startup in every file that includes it (11 copies in the module). Both users return a std::string, which a const char* converts to. */
+/** @brief Human-readable names for each MouseBtn enumerator. */
+static const char* const mouseBtnNames[7] = { "MouseLeft",    "MouseMiddle",     "MouseRight",       "MouseBackward",
+                                              "MouseForward", "MOUSE_BTN_COUNT", "MOUSE_BTN_UNKNOWN" };
+
+/** @brief Human-readable names for each WheelDirection enumerator. */
+static const char* const wheelDirectionNames[6] = { "LUS_WHEEL_NONE", "WheelLeft", "WheelRight",
+                                                    "WheelUp",        "WheelDown", "LUS_WHEEL_UNKNOWN" };
+#else
 /** @brief Human-readable names for each MouseBtn enumerator. */
 static std::string mouseBtnNames[7] = { "MouseLeft",    "MouseMiddle",     "MouseRight",       "MouseBackward",
                                         "MouseForward", "MOUSE_BTN_COUNT", "MOUSE_BTN_UNKNOWN" };
@@ -163,5 +172,6 @@ static std::string mouseBtnNames[7] = { "MouseLeft",    "MouseMiddle",     "Mous
 /** @brief Human-readable names for each WheelDirection enumerator. */
 static std::string wheelDirectionNames[6] = { "LUS_WHEEL_NONE", "WheelLeft", "WheelRight",
                                               "WheelUp",        "WheelDown", "LUS_WHEEL_UNKNOWN" };
+#endif
 } // namespace Ship
 #endif
