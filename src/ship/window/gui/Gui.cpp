@@ -21,7 +21,9 @@ namespace Ship {
 #define TOGGLE_PAD_BTN ImGuiKey_GamepadBack
 
 Gui::Gui(std::vector<std::shared_ptr<GuiWindow>> guiWindows) : mNeedsConsoleVariableSave(false) {
+#if !defined(NSO_RLGL)   /* NSO: no ImGui overlay or notifications in the module */
     mGameOverlay = std::make_shared<GameOverlay>();
+#endif
 
     for (auto& guiWindow : guiWindows) {
         AddGuiWindow(guiWindow);

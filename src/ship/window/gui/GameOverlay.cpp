@@ -1,3 +1,4 @@
+#if !defined(NSO_RLGL)   /* NSO: no ImGui overlay or notifications in the module */
 #include "ship/window/gui/GameOverlay.h"
 
 #include "ship/config/ConsoleVariable.h"
@@ -304,3 +305,4 @@ ImGuiID GameOverlay::GetID() {
 }
 #endif
 } // namespace Ship
+#endif
