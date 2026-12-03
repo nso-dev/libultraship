@@ -796,6 +796,7 @@ void ResourceManager::DirtyResources(const std::string& searchMask) {
 void ResourceManager::UnloadResources(const std::string& searchMask) {
     DirtyResources(searchMask);
 }
+#if defined(NSO_RLGL_WRITES)   /* NSO: no caller is linked (the scene editor writes through it); set this to bring the body back */
 bool ResourceManager::WriteResource(const ResourceIdentifier& id, const std::vector<uint8_t>& data, bool unloadFile) {
     auto archive = id.Parent ? id.Parent : mArchiveManager->GetArchiveFromFile(id.Path);
     if (!archive || !mArchiveManager->WriteFile(archive, id.Path, data)) {
@@ -806,6 +807,11 @@ bool ResourceManager::WriteResource(const ResourceIdentifier& id, const std::vec
     }
     return true;
 }
+#else
+bool ResourceManager::WriteResource(const ResourceIdentifier& id, const std::vector<uint8_t>& data, bool unloadFile) {
+    return false;
+}
+#endif
 } // namespace Ship
 #endif
 

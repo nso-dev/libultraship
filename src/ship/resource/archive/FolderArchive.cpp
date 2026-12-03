@@ -34,10 +34,16 @@ bool FolderArchive::Close() {
     return true;
 }
 
+#if defined(NSO_RLGL)   /* NSO: archives are read only; the only writer (the scene editor via ResourceManager::WriteResource) is not linked */
+bool FolderArchive::WriteFile(const std::string& filename, const std::vector<uint8_t>& data) {
+    return false;
+}
+#else
 bool FolderArchive::WriteFile(const std::string& filename, const std::vector<uint8_t>& data) {
     Ship::FileHelper::WriteAllBytes(mArchiveBasePath + filename, data);
     return true;
 }
+#endif
 
 std::shared_ptr<File> Ship::FolderArchive::LoadFile(const std::string& filePath) {
     return LoadFileRaw(filePath);

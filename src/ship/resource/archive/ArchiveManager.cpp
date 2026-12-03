@@ -140,6 +140,7 @@ void ArchiveManager::ResetVirtualFileSystem() {
     }
 }
 
+#if defined(NSO_RLGL_WRITES)   /* NSO: archives are read only and no writer is linked (see FolderArchive::WriteFile); set this to bring the old body back */
 bool ArchiveManager::WriteFile(std::shared_ptr<Archive> archive, const std::string& filePath,
                                const std::vector<uint8_t>& data) {
     if (archive && archive->WriteFile(filePath, data)) {
@@ -150,6 +151,12 @@ bool ArchiveManager::WriteFile(std::shared_ptr<Archive> archive, const std::stri
     }
     return false;
 }
+#else
+bool ArchiveManager::WriteFile(std::shared_ptr<Archive> archive, const std::string& filePath,
+                               const std::vector<uint8_t>& data) {
+    return false;
+}
+#endif
 
 void ArchiveManager::SetArchives(std::shared_ptr<std::vector<std::shared_ptr<Archive>>> archives) {
     mArchives.clear();
