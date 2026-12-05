@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <spdlog/spdlog.h>
 #include "ship/utils/StringHelper.h"
 #include "ship/debug/CrashHandler.h"
@@ -554,10 +555,12 @@ CrashHandler::CrashHandler() : mOutBuffer(std::make_unique<char[]>(gMaxBufferSiz
 
     shutdownAction.sa_flags = SA_SIGINFO;
     shutdownAction.sa_sigaction = ShutdownHandler;
-    sigaction(SIGINT, &shutdownAction, nullptr);
-    sigaction(SIGTERM, &shutdownAction, nullptr);
-    sigaction(SIGQUIT, &shutdownAction, nullptr);
-    sigaction(SIGKILL, &shutdownAction, nullptr);
+    if (getenv("NSO_EMBED_MODE") == nullptr) {   /* NSO: its own process; SIGINT / SIGTERM stay the host's */
+        sigaction(SIGINT, &shutdownAction, nullptr);
+        sigaction(SIGTERM, &shutdownAction, nullptr);
+        sigaction(SIGQUIT, &shutdownAction, nullptr);
+        sigaction(SIGKILL, &shutdownAction, nullptr);
+    }
 #elif defined(_WIN32)
     SetUnhandledExceptionFilter(seh_filter);
 #endif
