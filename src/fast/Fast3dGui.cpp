@@ -629,6 +629,7 @@ void Fast3dGui::LoadTextureFromRawImage(const std::string& name, const std::stri
 }
 
 void Fast3dGui::LoadTextureFromResource(const std::string& name, std::shared_ptr<Ship::GuiTexture> texture) {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui, so no GUI textures (no interpreter is handed to the GUI) */
     GfxRenderingAPI* api = mInterpreter.lock()->GetCurrentRenderingAPI();
 
     // TODO: Nothing ever unloads the texture from Fast3D here.
@@ -642,6 +643,7 @@ void Fast3dGui::LoadTextureFromResource(const std::string& name, std::shared_ptr
 
 void Fast3dGui::LoadGuiTexture(const std::string& name, const Fast::Texture& res, const std::string& palettePath,
                                const ImVec4& tint) {
+    if (NsoEmbedded()) return;   /* NSO: no ImGui, so no GUI textures (no interpreter is handed to the GUI) */
     GfxRenderingAPI* api = mInterpreter.lock()->GetCurrentRenderingAPI();
     std::vector<uint8_t> texBuffer;
     texBuffer.reserve(res.Width * res.Height * 4);
